@@ -26,6 +26,7 @@ class ToolRegistry:
             "browse_page": self.browse_page,
             "run_python": self.run_python,
             "run_file": self.run_file,
+            "py_compile": self.py_compile,
             "run_terminal": self.run_terminal,
             "read_file": self.read_file,
             "write_file": self.write_file,
@@ -50,16 +51,17 @@ class ToolRegistry:
             '- web_search: {"query": "matn"}',
             '- browse_page: {"url": "https://..."}',
             '- run_python: {"code": "python kodi"}',
-            '- run_file: {"path": "main.py"}',
+            '- run_file: {"path": "main.py", "args": "report"}',
+            '- py_compile: {"path": "main.py"}',
+            '- read_file: {"path": "fayl", "start": 1, "end": 220}',
             '- run_terminal: {"command": "ls"}',
-            '- read_file: {"path": "fayl"}',
             '- write_file: {"path": "fayl", "content": "matn"}',
             '- edit_file: {"path": "fayl", "old": "eski", "new": "yangi"}',
             '- append_file: {"path": "fayl", "content": "matn"}',
             '- list_dir: {"path": "."}',
             '- make_dir: {"path": "papka"}',
             '- search_files: {"path": ".", "query": "soz"}',
-            '- scaffold_project: {"name": "myapp", "kind": "todo|calculator|flask|script|notes"}',
+            '- scaffold_project: {"name": "myapp", "kind": "todo|calculator|flask|script|notes|finance"}',
             '- git_status: {}',
             '- git_diff: {}',
             '- git_commit: {"message": "xabar", "paths": ["projects/app/main.py"]}',
@@ -112,19 +114,15 @@ class ToolRegistry:
         shown = {k: v for k, v in local.items() if not k.startswith("_")}
         return "Natija:\n" + repr(shown) if shown else "Kod bajarildi"
 
-    def run_file(self, path: str) -> str:
+    def run_file(self, path: str, args: str = "") -> str:
+        import shlex
         if not str(path).endswith(".py"):
             return "Faqat .py fayl"
         if not os.path.isfile(path):
             return "Fayl yo'q: " + path
         folder = os.path.dirname(os.path.abspath(path)) or "."
-        result = subprocess.run(
-            [sys.executable, os.path.abspath(path)],
-            cwd=folder,
-            capture_output=True,
-            text=True,
-            timeout=30,
-        )
+        cmd = [sys.executable, os.path.abspath(path)] + shlex.split(args or "")
+        result = subprocess.run(cmd, cwd=folder, capture_output=True, text=True, timeout=30)
         out = (result.stdout + result.stderr).strip()
         return (out[:4000] if out else "Chiqish yo'q") + "\nexit=" + str(result.returncode)
 
@@ -136,9 +134,19 @@ class ToolRegistry:
         out = (result.stdout + result.stderr).strip()
         return (out[:4000] if out else "Bajarildi") + "\nexit=" + str(result.returncode)
 
-    def read_file(self, path: str) -> str:
+    def read_file(self, path: str, start: int = 1, end: int = 220) -> str:
         with open(path, "r", encoding="utf-8") as f:
-            return f.read()[:8000]
+            lines = f.readlines()
+        start_i = max(int(start), 1)
+        end_i = max(start_i, int(end))
+        chunk = lines[start_i - 1:end_i]
+        body = "".join(chunk)
+        return "satr " + str(start_i) + "-" + str(start_i + len(chunk) - 1) + " / " + str(len(lines)) + "\n" + body[:8000]
+
+    def py_compile(self, path: str) -> str:
+        import py_compile
+        py_compile.compile(path, doraise=True)
+        return "sintaksis OK: " + path
 
     def write_file(self, path: str, content: str) -> str:
         folder = os.path.dirname(path)
@@ -213,6 +221,8 @@ class ToolRegistry:
             extra = "flask>=3.0.0\n"
         elif kind == "notes":
             code = NOTES
+        elif kind == "finance":
+            return self._write_finance(root, safe)
         else:
             code = SCRIPT.replace("APPNAME", safe)
         with open(os.path.join(root, "main.py"), "w", encoding="utf-8") as f:
@@ -223,6 +233,25 @@ class ToolRegistry:
             with open(os.path.join(root, "requirements.txt"), "w", encoding="utf-8") as f:
                 f.write(extra)
         return "Loyiha yaratildi: " + root + " (" + kind + ")"
+
+    def _write_finance(self, root: str, safe: str) -> str:
+        src = os.path.join(os.path.dirname(__file__), "blueprints", "finance")
+        if not os.path.isdir(src):
+            return "finance shabloni topilmadi"
+        for dirpath, dirnames, filenames in os.walk(src):
+            dirnames[:] = [d for d in dirnames if d != "__pycache__"]
+            for name in filenames:
+                if name.endswith(".db") or name.endswith(".pyc"):
+                    continue
+                full = os.path.join(dirpath, name)
+                rel = os.path.relpath(full, src)
+                dest = os.path.join(root, rel)
+                os.makedirs(os.path.dirname(dest), exist_ok=True)
+                with open(full, "r", encoding="utf-8") as f:
+                    content = f.read().replace("{name}", safe)
+                with open(dest, "w", encoding="utf-8") as f:
+                    f.write(content)
+        return "Moliya prototipi: " + root + " | python main.py report"
 
     def _git(self, args):
         result = subprocess.run(["git"] + args, capture_output=True, text=True, timeout=30)
@@ -268,7 +297,7 @@ class ToolRegistry:
 
     def get_knowledge(self) -> str:
         chunks = []
-        for name in ("base.md", "recipes.md", "patterns.md", "learned.md"):
+        for name in ("base.md", "recipes.md", "patterns.md", "large_projects.md", "learned.md"):
             path = os.path.join("knowledge", name)
             if os.path.exists(path):
                 with open(path, "r", encoding="utf-8") as f:
@@ -283,104 +312,35 @@ class ToolRegistry:
 
 
 TODO = """import json, os
-FILE = "todos.json"
+FILE = \"todos.json\"
 
 def load():
     if not os.path.exists(FILE):
         return []
-    with open(FILE, encoding="utf-8") as f:
+    with open(FILE, encoding=\"utf-8\") as f:
         return json.load(f)
 
 def save(items):
-    with open(FILE, "w", encoding="utf-8") as f:
+    with open(FILE, \"w\", encoding=\"utf-8\") as f:
         json.dump(items, f, ensure_ascii=False, indent=2)
 
 def main():
     items = load()
     while True:
-        cmd = input("add/list/done/quit> ").strip()
-        if cmd == "quit":
+        cmd = input(\"add/list/done/quit> \").strip()
+        if cmd == \"quit\":
             break
-        if cmd == "list":
+        if cmd == \"list\":
             for i, it in enumerate(items):
-                mark = "x" if it["done"] else " "
-                print(f"[{mark}] {i} {it['text']}")
-        elif cmd.startswith("add "):
-            items.append({"text": cmd[4:], "done": False})
+                mark = \"x\" if it[\"done\"] else \" \"
+                print(f\"[{mark}] {i} {it['text']}\")
+        elif cmd.startswith(\"add \"):
+            items.append({\"text\": cmd[4:], \"done\": False})
             save(items)
-        elif cmd.startswith("done "):
-            items[int(cmd[5:])]["done"] = True
+        elif cmd.startswith(\"done \"):
+            items[int(cmd[5:])][\"done\"] = True
             save(items)
 
-if __name__ == "__main__":
+if __name__ == \"__main__\":
     main()
-"""
-
-CALC = """def main():
-    print("Chiqish: q")
-    while True:
-        expr = input("> ").strip()
-        if expr in ("q", "quit"):
-            break
-        try:
-            print(eval(expr, {"__builtins__": {}}, {}))
-        except Exception as e:
-            print("Xato:", e)
-
-if __name__ == "__main__":
-    main()
-"""
-
-FLASK = """from flask import Flask
-app = Flask(__name__)
-
-@app.get("/")
-def home():
-    return "Salom"
-
-if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=5000)
-"""
-
-NOTES = """import json, os
-FILE = "notes.json"
-
-def load():
-    if not os.path.exists(FILE):
-        return []
-    with open(FILE, encoding="utf-8") as f:
-        return json.load(f)
-
-def save(items):
-    with open(FILE, "w", encoding="utf-8") as f:
-        json.dump(items, f, ensure_ascii=False, indent=2)
-
-def main():
-    items = load()
-    while True:
-        cmd = input("add/list/find/quit> ").strip()
-        if cmd == "quit":
-            break
-        if cmd == "list":
-            for i, it in enumerate(items):
-                print(i, it["title"])
-        elif cmd.startswith("add "):
-            title, _, body = cmd[4:].partition("|")
-            items.append({"title": title.strip(), "body": body.strip()})
-            save(items)
-        elif cmd.startswith("find "):
-            q = cmd[5:].lower()
-            for it in items:
-                if q in it["title"].lower() or q in it["body"].lower():
-                    print(it["title"], "-", it["body"])
-
-if __name__ == "__main__":
-    main()
-"""
-
-SCRIPT = """def main():
-    print("Salom, APPNAME")
-
-if __name__ == "__main__":
-    main()
-"""
+\"\"\"
