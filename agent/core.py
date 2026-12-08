@@ -18,7 +18,7 @@ class UniversalAgent:
 
     def _knowledge_excerpt(self) -> str:
         parts = []
-        for name in ("base.md", "recipes.md", "patterns.md"):
+        for name in ("base.md", "recipes.md", "patterns.md", "large_projects.md"):
             path = os.path.join(config.KNOWLEDGE_DIR, name)
             if not os.path.exists(path):
                 continue

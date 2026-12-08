@@ -12,5 +12,6 @@ Turlar:
 - calculator: oddiy ifoda, q chiqish
 - flask: pip install flask, python main.py, 127.0.0.1:5000
 - script: print bilan boshlash
+- finance: SQLite moliya prototipi. add-account, add-tx, report. run_file args bilan tekshir.
 
 Input so'raydigan dasturni run_file qilma. U stdin kutadi va agent osilib qoladi.

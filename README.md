@@ -1,6 +1,6 @@
-# Universal AI Agent v5
+# Universal AI Agent v6
 
-Local Ollama agent. Kod yozadi, tahrirlaydi, tekshiradi. Pullik API yo'q.
+Local Ollama agent. Oddiy skript ham, bir necha faylli prototip ham yasaydi.
 
 ## Ishga tushirish
 
@@ -13,21 +13,22 @@ pip install -r requirements.txt
 python main.py
 ```
 
-`.env` ixtiyoriy:
+## Katta loyiha
 
+Agentga shunday yozing: "menga shaxsiy moliya dasturining prototipini yasab ber".
+
+U `projects/<nom>/` ichida SQLite ilova yaratadi:
+
+```bash
+python main.py add-account Naqd
+python main.py add-tx Naqd -15000 oziq non
+python main.py report
 ```
-OLLAMA_MODEL=llama3.2
-MAX_STEPS=20
-```
 
-## Yangi imkoniyatlar
+Bu bank ilovasi emas. Pul o'tkazmaydi. Lokal daftar.
 
-- `edit_file` — faylning faqat kerakli joyini almashtirish
-- `run_file` — py faylni ishga tushirish
-- `notes` loyiha turi
-- `git_status`, `git_diff`, `git_commit` (`.env` va `memory.json` rad etiladi)
-- Bilim: `knowledge/base.md`, `recipes.md`, `patterns.md`, `learned.md`
+Boshqa turlari: todo, notes, calculator, flask, script.
 
-Input so'raydigan dasturni agent avtomatik ishga tushirmaydi. U terminalda ochiq qoladi.
+Katta faylni `read_file` start/end bilan o'qiydi. Tuzatish `edit_file`. Tekshiruv `py_compile` va `run_file`.
 
-Versiya: 5.0
+Versiya: 6.0
