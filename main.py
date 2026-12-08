@@ -8,20 +8,16 @@ from agent.tools import ToolRegistry
 
 console = Console()
 
-
 def main():
-    console.print(
-        Panel.fit(
-            "[bold cyan]Universal AI Agent v4[/bold cyan]\n"
-            f"Model: [green]{config.OLLAMA_MODEL}[/green]\n"
-            "/help  /tools  /knowledge    chiqish: exit",
-            title="AI Agent",
-            border_style="cyan",
-        )
-    )
+    console.print(Panel.fit(
+        "[bold cyan]Universal AI Agent v5[/bold cyan]\n"
+        f"Model: [green]{config.OLLAMA_MODEL}[/green]\n"
+        "/help  /tools  /knowledge    chiqish: exit",
+        title="AI Agent",
+        border_style="cyan",
+    ))
     agent = UniversalAgent()
     tools = ToolRegistry()
-
     while True:
         try:
             user_input = console.input("\n[bold yellow]Siz:[/bold yellow] ").strip()
@@ -34,7 +30,7 @@ def main():
         if low in {"exit", "quit", "chiq", "q"}:
             break
         if low == "/help":
-            console.print("Savol yozing. Agent o'zi kod, fayl va qidiruv qiladi.")
+            console.print("Loyiha, tuzatish yoki tushuntirish so'rang. Agent o'zi yozadi va tekshiradi.")
             continue
         if low == "/tools":
             console.print(tools.get_tools_description())
@@ -48,7 +44,6 @@ def main():
             console.print(Panel(Markdown(answer), title="Agent", border_style="green"))
         except Exception as e:
             console.print("[red]Xato:[/red] " + str(e))
-
 
 if __name__ == "__main__":
     main()

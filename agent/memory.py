@@ -13,7 +13,7 @@ class Memory:
             try:
                 with open(self.filepath, "r", encoding="utf-8") as f:
                     return json.load(f)
-            except:
+            except Exception:
                 pass
         return {"conversations": [], "facts": [], "updated": None}
 
@@ -23,22 +23,24 @@ class Memory:
             json.dump(self.data, f, ensure_ascii=False, indent=2)
 
     def add_conversation(self, role: str, content: str):
+        text = content if len(content) <= 2000 else content[:2000] + "..."
         self.data["conversations"].append({
             "role": role,
-            "content": content,
-            "time": datetime.now().isoformat()
+            "content": text,
+            "time": datetime.now().isoformat(),
         })
-        # Oxirgi 50 ta xabarni saqlaymiz
-        self.data["conversations"] = self.data["conversations"][-50:]
+        self.data["conversations"] = self.data["conversations"][-80:]
         self.save()
 
     def add_fact(self, fact: str):
-        if fact not in self.data["facts"]:
+        fact = fact.strip()
+        if fact and fact not in self.data["facts"]:
             self.data["facts"].append(fact)
+            self.data["facts"] = self.data["facts"][-40:]
             self.save()
 
     def get_context(self, limit: int = 10) -> str:
         recent = self.data["conversations"][-limit:]
-        facts = "\n".join(f"- {f}" for f in self.data["facts"][-20:])
-        conv = "\n".join(f"{m['role']}: {m['content']}" for m in recent)
-        return f"Bilimlar:\n{facts}\n\nOxirgi suhbat:\n{conv}"
+        facts = "\n".join("- " + f for f in self.data["facts"][-12:])
+        conv = "\n".join(m["role"] + ": " + m["content"][:500] for m in recent)
+        return "Faktlar:\n" + facts + "\n\nSuhbat:\n" + conv

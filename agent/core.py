@@ -17,13 +17,14 @@ class UniversalAgent:
         self.max_steps = config.MAX_STEPS
 
     def _knowledge_excerpt(self) -> str:
-        path = os.path.join(config.KNOWLEDGE_DIR, "base.md")
-        try:
+        parts = []
+        for name in ("base.md", "recipes.md", "patterns.md"):
+            path = os.path.join(config.KNOWLEDGE_DIR, name)
+            if not os.path.exists(path):
+                continue
             with open(path, "r", encoding="utf-8") as f:
-                text = f.read()
-            return text[:2200]
-        except OSError:
-            return "(bilim bazasi topilmadi)"
+                parts.append(f.read()[:900])
+        return "\n\n".join(parts)[:2200] if parts else "(bilim bazasi topilmadi)"
 
     def _extract_json_object(self, text: str):
         start = text.find("{")
@@ -50,9 +51,10 @@ class UniversalAgent:
                 if depth == 0:
                     raw = text[start : i + 1]
                     try:
-                        return json.loads(raw)
+                        value = json.loads(raw)
                     except json.JSONDecodeError:
                         return None
+                    return value if isinstance(value, dict) else None
         return None
 
     def run(self, user_input: str) -> str:
@@ -65,17 +67,14 @@ class UniversalAgent:
             {"role": "system", "content": system},
             {
                 "role": "user",
-                "content": (
-                    "Oldingi suhbat:\n"
-                    + self.memory.get_context(limit=6)
-                    + "\n\nSo'rov: "
-                    + user_input
-                ),
+                "content": "Oldingi suhbat:\n" + self.memory.get_context(limit=6) + "\n\nSo'rov: " + user_input,
             },
         ]
 
-        for _ in range(self.max_steps):
+        for step in range(1, self.max_steps + 1):
             response = self.llm.chat(messages)
+            if not response:
+                return "Model bo'sh javob qaytardi"
             if response.startswith("[Xato]"):
                 return response
             messages.append({"role": "assistant", "content": response})
@@ -87,34 +86,26 @@ class UniversalAgent:
 
             action = re.search(r"Action:\s*([A-Za-z0-9_]+)", response)
             if not action:
-                self.memory.add_conversation("assistant", response.strip())
-                return response.strip()
+                text = response.strip()
+                self.memory.add_conversation("assistant", text)
+                return text
 
             tool_name = action.group(1)
             after = response.split("Action Input:", 1)
             params = self._extract_json_object(after[1]) if len(after) > 1 else None
             if params is None:
-                messages.append(
-                    {
-                        "role": "user",
-                        "content": (
-                            "Observation: Action Input JSON noto'g'ri. "
-                            "Qayta yoz: Action va Action Input bilan, JSON bitta obyekt bo'lsin."
-                        ),
-                    }
-                )
+                messages.append({
+                    "role": "user",
+                    "content": "Observation: Action Input JSON emas. Bitta obyekt yozing, qo'shtirnoq oddiy bo'lsin.",
+                })
                 continue
 
             observation = self.tools.execute(tool_name, params)
-            messages.append(
-                {
-                    "role": "user",
-                    "content": (
-                        "Observation:\n"
-                        + str(observation)
-                        + "\n\nDavom et. Tugasa Final Answer yoz."
-                    ),
-                }
-            )
+            if len(observation) > 3500:
+                observation = observation[:3500] + "\n...(qisqartirildi)"
+            messages.append({
+                "role": "user",
+                "content": "Observation (qadam " + str(step) + "):\n" + observation + "\n\nKod yozgan bo'lsang tekshir. Tugasa Final Answer.",
+            })
 
         return "Qadamlar tugadi. So'rovni kichikroq qilib qayta bering."
