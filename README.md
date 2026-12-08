@@ -1,99 +1,85 @@
-# Universal AI Agent
+# Universal AI Agent (Local Only)
 
-**Kuchli, universal, Termux + GitHub + Desktop uchun mos AI Agent**
+**Tashqi API’siz, to‘liq local ishlaydigan kuchli AI Agent**
 
-Bu agent o‘zi o‘rganadi, xotiraga ega, ko‘p tool’lardan foydalanadi va turli LLM’lar bilan ishlaydi (OpenAI, Groq, Ollama, xAI/Grok, Anthropic va boshqalar).
+- Faqat **Ollama** (local model) ishlatadi
+- Internetdan ma’lumot olish imkoniyati bor (`web_search`, `browse_page`)
+- Keng bilim bazasi mavjud
+- Termux + Desktop + GitHub uchun mos
 
-## Asosiy imkoniyatlar
+## Talablar
 
-- Multi-LLM support (OpenAI, Groq, Ollama, xAI, Anthropic)
-- ReAct-style agent loop
-- Uzoq muddatli xotira (JSON)
-- Tool calling: web search, code execution, file system, terminal, datetime, calculator, knowledge
-- Termux uchun optimallashtirilgan
-- Self-reflection va bilim bazasi
-- Oson sozlash (.env orqali)
+1. **Ollama** o‘rnatilgan bo‘lishi kerak
+2. Kamida bitta model yuklab olingan bo‘lishi kerak (masalan `llama3.2`, `phi3`, `qwen2.5`, `gemma2` va h.k.)
 
-## O‘rnatish
+### Ollama o‘rnatish
 
-### 1. Repositoryni klonlash
+**Termux:**
+```bash
+pkg install ollama
+ollama serve &
+ollama pull llama3.2
+```
+
+**Linux / macOS / Windows:**
+[https://ollama.com](https://ollama.com) dan o‘rnating, keyin:
+```bash
+ollama pull llama3.2
+```
+
+## O‘rnatish va ishga tushirish
+
 ```bash
 git clone https://github.com/qwerasdfzxc0311/AI-Agent.git
 cd AI-Agent
-```
-
-### 2. Virtual environment (tavsiya etiladi)
-```bash
-python -m venv venv
-source venv/bin/activate   # Termux / Linux / macOS
-```
-
-### 3. Kutubxonalarni o‘rnatish
-```bash
 pip install -r requirements.txt
-```
 
-### 4. API kalitlarini sozlash
-```bash
+# Sozlamalarni ko‘rib chiqing (ixtiyoriy)
 cp .env.example .env
-nano .env
-```
 
-`.env` fayliga kamida bitta LLM kalitini yozing (Groq tavsiya etiladi — tez va bepul).
-
-### 5. Ishga tushirish
-```bash
+# Ishga tushirish
 python main.py
 ```
 
-Yoki:
-```bash
-bash run.sh
-```
+## Asosiy imkoniyatlar
 
-## Termux uchun maxsus
+- To‘liq local (tashqi API kalit kerak emas)
+- Internet qidiruv va sahifa o‘qish
+- Python kod bajarish
+- Terminal buyruqlari (xavfsiz)
+- Fayl tizimi bilan ishlash
+- Uzoq muddatli xotira
+- Keng bilim bazasi
+- ReAct uslubidagi agent
 
-```bash
-pkg update && pkg upgrade
-pkg install python git
-pip install -r requirements.txt
-python main.py
-```
+## Tavsiya etiladigan modellar (Ollama)
 
-## Foydalanish
-
-Agent ishga tushgandan keyin oddiy til bilan gaplashing:
-- "Bugun ob-havo qanday?"
-- "Python da fibonacci funksiyasini yoz"
-- "Bu mavzu bo‘yicha bilim bazangga qo‘sh"
-- "Hozirgi vaqtni ayt"
+| Model          | Hajmi     | Tavsiya          |
+|----------------|-----------|------------------|
+| llama3.2       | 2B / 3B   | Yengil va yaxshi |
+| phi3           | 3.8B      | Juda yaxshi      |
+| qwen2.5        | 3B / 7B   | Kuchli           |
+| gemma2         | 2B / 9B   | Yaxshi           |
+| llama3.1       | 8B        | Eng kuchli       |
 
 ## Struktura
 
 ```
 AI-Agent/
-├── main.py              # Asosiy kirish nuqtasi
-├── config.py            # Sozlamalar
+├── main.py
+├── config.py
 ├── requirements.txt
 ├── .env.example
 ├── run.sh
 ├── agent/
-│   ├── __init__.py
-│   ├── core.py          # Agent mantiqi (ReAct loop)
-│   ├── llm.py           # Multi-provider LLM
-│   ├── memory.py        # Xotira tizimi
-│   ├── tools.py         # Barcha tool’lar
-│   └── prompts.py       # System promptlar
+│   ├── core.py
+│   ├── llm.py
+│   ├── memory.py
+│   ├── tools.py
+│   └── prompts.py
 └── knowledge/
-    └── base.md          # Boshlang‘ich bilim bazasi
+    └── base.md          ← Keng bilim bazasi
 ```
 
-## Rivojlantirish
-
-- Yangi tool qo‘shish → `agent/tools.py`
-- Bilim bazasini to‘ldirish → `knowledge/base.md`
-- System promptni o‘zgartirish → `agent/prompts.py`
-
----
 **Muallif**: qwerasdfzxc0311  
-**Versiya**: 1.0 — Universal AI Agent
+**Versiya**: 2.0 — Fully Local Universal AI Agent
