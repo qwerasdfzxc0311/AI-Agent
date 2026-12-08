@@ -18,54 +18,48 @@ class UniversalAgent:
 
         tools_desc = self.tools.get_tools_description()
         system = SYSTEM_PROMPT.format(tools_description=tools_desc)
-
-        context = self.memory.get_context(limit=8)
+        context = self.memory.get_context(limit=10)
 
         messages = [
             {"role": "system", "content": system},
-            {"role": "user", "content": f"Kontekst va oldingi suhbat:\n{context}\n\nYangi so‘rov: {user_input}"}
+            {"role": "user", "content": f"Kontekst:\n{context}\n\nFoydalanuvchi so‘rovi: {user_input}"}
         ]
 
         for step in range(self.max_steps):
             response = self.llm.chat(messages)
 
-            if response.startswith("[Xato]"):
+            if isinstance(response, str) and response.startswith("[Xato]"):
                 return response
 
             messages.append({"role": "assistant", "content": response})
 
-            # Final Answer
             if "Final Answer:" in response:
                 answer = response.split("Final Answer:")[-1].strip()
                 self.memory.add_conversation("assistant", answer)
                 return answer
 
-            # Action qidirish
             action_match = re.search(r"Action:\s*([\w_]+)", response, re.IGNORECASE)
-            input_match = re.search(r"Action Input:\s*(\{.*?")\s*(?=\n|$)", response, re.DOTALL)
+            input_match = re.search(r"Action Input:\s*(\{.*?")\s*(?=\n|Action|Thought|Final|$)", response, re.DOTALL)
 
-            # Yana bir usul JSON topish
             if not input_match:
                 input_match = re.search(r"Action Input:\s*(\{.*?\})", response, re.DOTALL)
 
             if action_match:
                 tool_name = action_match.group(1).strip()
                 params = {}
-
                 if input_match:
+                    raw = input_match.group(1).strip()
                     try:
-                        params = json.loads(input_match.group(1))
+                        params = json.loads(raw)
                     except json.JSONDecodeError:
-                        # Oddiy fallback
-                        params = {"input": input_match.group(1)}
+                        params = {"input": raw}
 
                 observation = self.tools.execute(tool_name, params)
                 messages.append({
                     "role": "user",
-                    "content": f"Observation (tool natijasi):\n{observation}\n\nDavom et. Agar vazifa tugagan bo‘lsa Final Answer ber."
+                    "content": f"Observation:\n{observation}\n\nAgar vazifa tugagan bo‘lsa Final Answer ber. Aks holda davom et."
                 })
             else:
-                # Format to‘g‘ri bo‘lmasa ham javob sifatida qaytaramiz
                 self.memory.add_conversation("assistant", response)
                 return response
 

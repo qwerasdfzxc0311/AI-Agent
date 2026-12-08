@@ -1,54 +1,55 @@
-# Universal AI Agent v3 — Mustaqil Agent
+# Universal AI Agent v4
 
-**To‘liq local, mustaqil ishlaydigan, kod yozib bera oladigan kuchli AI Agent**
+**To‘liq local • Mustaqil • Ko‘p tool’li • Boy bilim bazali AI Agent**
 
-Bu versiyada agent:
-- O‘zi tushunadi va reja tuzadi
-- Termuxda kod yozadi va ishlatadi
-- Loyiha yaratib bera oladi (“menga bot yasab ber”, “sayt qil” va h.k.)
-- Internetdan ma’lumot oladi
-- Xotiraga ega va o‘rganadi
-- Tashqi pullik API’siz ishlaydi (faqat Ollama)
+Bu agent Ollama orqali local ishlaydi, internetdan ma’lumot oladi, kod yozadi, fayllar yaratadi va real vazifalarni bajaradi.
 
-## Talablar
+## Asosiy imkoniyatlar
 
-- **Ollama** o‘rnatilgan bo‘lishi shart
-- Yaxshi model tavsiya etiladi: `llama3.2`, `phi3`, `qwen2.5`, `gemma2`, `llama3.1`
-
-```bash
-# Termux uchun misol
-pkg install ollama
-ollama serve &
-ollama pull llama3.2
-```
+- 20+ tool (fayl, terminal, python, internet, bilim bazasi va h.k.)
+- Keng bilim bazasi
+- Mustaqil reja tuzish va bajarish
+- Termux + Desktop uchun mos
+- Tashqi pullik API’siz
 
 ## O‘rnatish
 
 ```bash
+# 1. Ollama
+pkg install ollama          # Termux
+ollama serve &
+ollama pull llama3.2
+
+# 2. Agent
 git clone https://github.com/qwerasdfzxc0311/AI-Agent.git
 cd AI-Agent
 pip install -r requirements.txt
 python main.py
 ```
 
-## Imkoniyatlar
+## Misol so‘rovlar
 
-- Mustaqil reja tuzish va bajarish
-- Python kodi yozish va ishga tushirish
-- Fayllar yaratish / tahrirlash
-- Terminal buyruqlari
-- Internet qidiruv va sahifa o‘qish
-- Bilim bazasiga yangi ma’lumot qo‘shish
-- Uzoq muddatli xotira
-- Loyiha struktura yasash
+- Menga oddiy to-do list dasturi yasab ber
+- Termux uchun kalkulyator yoz
+- Bu xatoni tuzat
+- Yangi loyiha strukturasini yarat
+- Bilim bazangga yangi narsa qo‘sh
 
-## Misollar
+## Struktura
 
-- “Menga oddiy kalkulyator yasab ber”
-- “Telegram bot shablonini yoz”
-- “Termuxda ishlaydigan to-do app qil”
-- “Bu xatoni tuzat”
-- “GitHub uchun README yozib ber”
+```
+AI-Agent/
+├── main.py
+├── config.py
+├── requirements.txt
+├── agent/
+│   ├── core.py
+│   ├── llm.py
+│   ├── memory.py
+│   ├── tools.py      ← ko‘p tool’lar shu yerda
+│   └── prompts.py
+└── knowledge/
+    └── base.md       ← katta bilim bazasi
+```
 
----
-**Versiya**: 3.0 — Autonomous Local Agent
+**Versiya**: 4.0

@@ -8,9 +8,9 @@ console = Console()
 
 def main():
     console.print(Panel.fit(
-        "[bold cyan]Universal AI Agent v3[/bold cyan]\n"
+        "[bold cyan]Universal AI Agent v4[/bold cyan]\n"
         f"Model: [green]{config.OLLAMA_MODEL}[/green] (local)\n"
-        "Mustaqil ishlaydi • Kod yozadi • Loyiha yasaydi\n"
+        "Mustaqil • Ko‘p tool • Boy bilim bazasi\n"
         "Chiqish: [bold]exit[/bold] / [bold]quit[/bold] / [bold]chiq[/bold]",
         title="AI Agent",
         border_style="cyan"
@@ -22,7 +22,7 @@ def main():
         try:
             user_input = console.input("\n[bold yellow]Siz:[/bold yellow] ").strip()
             if user_input.lower() in ["exit", "quit", "chiq", "q"]:
-                console.print("[bold red]Xayr! Yana keling.[/bold red]")
+                console.print("[bold red]Xayr![/bold red]")
                 break
             if not user_input:
                 continue
