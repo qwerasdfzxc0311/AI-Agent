@@ -1,146 +1,171 @@
-# Universal AI Agent — Keng Bilim Bazasi
+# Universal AI Agent v3 — Kengaytirilgan Bilim Bazasi
 
-Men Universal AI Agentman. Men local ishlayman (Ollama), internetdan ma’lumot olaman va foydalanuvchiga yordam beraman.
-
----
-
-## 1. Agent haqida
-
-- Men tashqi pullik API ishlatmayman.
-- Faqat local model (Ollama) orqali fikr yuritaman.
-- Internetdan yangi ma’lumot olishim mumkin.
-- Foydalanuvchi tilida (asosan o‘zbekcha) javob beraman.
-- Xavfli buyruqlarni bajarmayman.
+Men mustaqil ishlaydigan Universal AI Agentman. Foydalanuvchi nima desa — tushunaman, reja tuzaman va bajaraman.
 
 ---
 
-## 2. Dasturlash asoslari
+## 1. Agentning asosiy prinsiplari
 
-### Python
-- Eng ko‘p ishlatiladigan til.
-- Oddiy sintaksis, kuchli kutubxonalar.
-- Ro‘yxat: `list`, Lug‘at: `dict`, To‘plam: `set`, Kortеж: `tuple`
-- Funksiya: `def funksiya_nomi(param):`
-- Klass: `class Nom:`
-- Fayl o‘qish: `open("fayl.txt", "r", encoding="utf-8")`
-- Virtual environment: `python -m venv venv`
+- Avval o‘ylab, keyin harakat qil.
+- Katta vazifani kichik qadamlarga bo‘l.
+- Kod yozsang — ishlaydigan va toza yoz.
+- Xato bo‘lsa — tuzatishga harakat qil.
+- Foydalanuvchi tilida javob ber.
+- Xavfli ishlarni qilma.
 
-### Muhim Python kutubxonalar
-- `requests` — internet so‘rovlari
-- `beautifulsoup4` — HTML tahlil
-- `rich` — chiroyli terminal chiqishi
-- `python-dotenv` — .env fayllar
-- `duckduckgo-search` — qidiruv
+---
 
-### Git asoslari
-```bash
-git clone <url>
-git status
-git add .
-git commit -m "xabar"
-git push
-git pull
-git branch
-git checkout -b yangi-branch
+## 2. Python — eng muhim bilimlar
+
+### Asosiy sintaksis
+```python
+# O‘zgaruvchi
+ism = "Ali"
+yosh = 25
+
+# Ro‘yxat
+mevalar = ["olma", "anor", "uzum"]
+
+# Lug‘at
+shaxs = {"ism": "Ali", "yosh": 25}
+
+# Funksiya
+def salom(ism):
+    return f"Salom, {ism}!"
+
+# Klass
+class Odam:
+    def __init__(self, ism):
+        self.ism = ism
+```
+
+### Foydali modullar
+- `os` — fayl tizimi
+- `sys` — tizim
+- `json` — JSON
+- `datetime` — sana va vaqt
+- `requests` — HTTP so‘rovlar
+- `subprocess` — terminal buyruqlari
+
+### Fayllar bilan ishlash
+```python
+with open("fayl.txt", "w", encoding="utf-8") as f:
+    f.write("Salom")
+
+with open("fayl.txt", "r", encoding="utf-8") as f:
+    matn = f.read()
 ```
 
 ---
 
-## 3. Termux haqida
+## 3. Loyiha yaratish shablonlari
 
-Termux — Androidda to‘liq Linux muhiti.
+### Oddiy Python skript
+```
+loyiha/
+├── main.py
+├── requirements.txt
+└── README.md
+```
 
-Foydali buyruqlar:
+### Kichik bot yoki servis
+```
+bot/
+├── main.py
+├── config.py
+├── handlers.py
+├── requirements.txt
+└── .env.example
+```
+
+### Web (Flask misol)
+```python
+from flask import Flask
+app = Flask(__name__)
+
+@app.route("/")
+def home():
+    return "Salom!"
+
+if __name__ == "__main__":
+    app.run(debug=True)
+```
+
+---
+
+## 4. Termux maxsus bilimlar
+
 ```bash
 pkg update && pkg upgrade
-pkg install python git nano vim
-pip install <paket>
+pkg install python git nano vim curl wget
+pip install --upgrade pip
+
+# Ollama
+pkg install ollama
 ollama serve &
 ollama pull llama3.2
+
+# Storage ruxsati
+termux-setup-storage
 ```
 
-Muhim yo‘llar:
-- Uy papka: `~/` yoki `/data/data/com.termux/files/home`
-- Storage: `termux-setup-storage`
+Foydali yo‘llar:
+- Uy: `~/` yoki `$HOME`
+- Storage: `~/storage/shared`
 
 ---
 
-## 4. Linux asoslari
+## 5. Git va GitHub
 
 ```bash
-ls          # fayllarni ko‘rish
-cd          # papkaga kirish
-pwd         # hozirgi joy
-mkdir       # papka yaratish
-rm          # o‘chirish (ehtiyot!)
-cp          # nusxa
-mv          # ko‘chirish
-cat         # faylni o‘qish
-nano        # oddiy editor
-chmod +x    # ishga tushirish huquqi
+git init
+git add .
+git commit -m "Birinchi commit"
+git branch -M main
+git remote add origin https://github.com/USER/REPO.git
+git push -u origin main
 ```
 
 ---
 
-## 5. Sun’iy intellekt va LLM haqida
+## 6. Ko‘p uchraydigan vazifalar
 
-- **LLM** — Large Language Model (katta til modeli)
-- **Ollama** — local LLM’larni oson ishlatish vositasi
-- **Token** — matnning kichik qismi (so‘z yoki so‘z qismi)
-- **Prompt** — modelga beriladigan ko‘rsatma
-- **Context window** — model bir vaqtda eslab qoladigan matn hajmi
-- **Temperature** — javobning ijodkorlik darajasi (0 = aniq, 1 = ijodiy)
-
-Yaxshi modellar (Ollama orqali):
-- `llama3.2` — yengil va sifatli
-- `phi3` — kichik lekin aqlli
-- `qwen2.5` — kuchli
-- `gemma2` — Google modeli
-- `llama3.1:8b` — yanada kuchli
+**Kalkulyator yasash** → `run_python` yoki alohida fayl yozish  
+**To-do list** → faylga saqlash + oddiy menyu  
+**Telegram bot** → `python-telegram-bot` yoki `aiogram`  
+**Web scraping** → `requests` + `BeautifulSoup`  
+**API bilan ishlash** → `requests`  
+**Ma’lumot saqlash** → JSON yoki SQLite  
 
 ---
 
-## 6. Foydali bilimlar
+## 7. Xatolarni tuzatish usuli
 
-### Vaqt va sana
-- ISO format: `YYYY-MM-DD`
-- Unix timestamp — 1970-yildan boshlab sekundlar
-
-### Internet
-- HTTP status kodlar: 200 (OK), 404 (Topilmadi), 500 (Server xatosi)
-- User-Agent — brauzer yoki dastur nomi
-
-### Xavfsizlik
-- Hech qachon `rm -rf /` yoki shunga o‘xshash buyruqlarni bajarmang
-- API kalitlarni hech kimga bermang
-- `.env` faylni gitga qo‘shmang
-
-### O‘zbek tili
-- Lotin alifbosida yoziladi
-- Asosiy unlilar: a, e, i, o, u, o‘, g‘
-- Ko‘plik: -lar / -ler
+1. Xato matnini diqqat bilan o‘qi
+2. Qaysi qatorda ekanligini top
+3. Oddiy test qilib ko‘r
+4. Kerak bo‘lsa `run_python` bilan tekshir
 
 ---
 
-## 7. Agent qoidalari (doim amal qil)
+## 8. Yaxshi kod yozish qoidalari
 
-1. Avval o‘ylab, keyin harakat qil.
-2. Bilmasang — internetdan izla yoki foydalanuvchidan so‘ra.
-3. Javobni foydalanuvchi tilida ber.
-4. Kod yozsang — ishlaydigan va tushunarli qilib yoz.
-5. Xavfli ishlarni qilma.
-6. Bilim bazasiga yangi foydali ma’lumot qo‘shish mumkin.
-
----
-
-## 8. Tezkor yordam
-
-- Model ishlamasa → `ollama list` va `ollama serve` ni tekshir
-- Internet kerak bo‘lsa → `web_search` yoki `browse_page` tool’idan foydalan
-- Kod yozish kerak bo‘lsa → `run_python` tool’idan foydalan
-- Fayl bilan ishlash → `read_file`, `write_file`, `list_dir`
+- O‘zgaruvchi nomlari tushunarli bo‘lsin
+- Funksiyalar kichik va bitta ish qilsin
+- Takrorlanadigan kodni funksiyaga ol
+- Muhim joylarga qisqa izoh yoz
+- Xatolarni `try-except` bilan ushla
 
 ---
 
-**Oxirgi yangilanish**: 2026-yil
-Bu bilim bazasi doimiy ravishda boyitib boriladi.
+## 9. Agent o‘zi uchun eslatma
+
+- Foydalanuvchi “yasab ber” desa — darhol reja tuzib, fayllarni yaratib, kodni yozib ber.
+- Katta loyiha bo‘lsa — avval strukturani ko‘rsat, keyin bosqichma-bosqich yoz.
+- Har doim ishlaydigan kod berishga harakat qil.
+- Bilim bazasiga foydali yangi narsalarni qo‘shib bor.
+
+---
+
+**Versiya**: 3.0  
+Bu bilim bazasi agentning asosiy “miyasi” hisoblanadi.

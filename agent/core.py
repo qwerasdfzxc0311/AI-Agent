@@ -19,37 +19,54 @@ class UniversalAgent:
         tools_desc = self.tools.get_tools_description()
         system = SYSTEM_PROMPT.format(tools_description=tools_desc)
 
+        context = self.memory.get_context(limit=8)
+
         messages = [
             {"role": "system", "content": system},
-            {"role": "user", "content": f"Kontekst:\n{self.memory.get_context()}\n\nFoydalanuvchi: {user_input}"}
+            {"role": "user", "content": f"Kontekst va oldingi suhbat:\n{context}\n\nYangi so‘rov: {user_input}"}
         ]
 
         for step in range(self.max_steps):
             response = self.llm.chat(messages)
+
+            if response.startswith("[Xato]"):
+                return response
+
             messages.append({"role": "assistant", "content": response})
 
-            # Final Answer bormi?
+            # Final Answer
             if "Final Answer:" in response:
                 answer = response.split("Final Answer:")[-1].strip()
                 self.memory.add_conversation("assistant", answer)
                 return answer
 
-            # Action bormi?
-            action_match = re.search(r"Action:\s*(\w+)", response)
-            input_match = re.search(r"Action Input:\s*(\{.*?\})", response, re.DOTALL)
+            # Action qidirish
+            action_match = re.search(r"Action:\s*([\w_]+)", response, re.IGNORECASE)
+            input_match = re.search(r"Action Input:\s*(\{.*?")\s*(?=\n|$)", response, re.DOTALL)
 
-            if action_match and input_match:
+            # Yana bir usul JSON topish
+            if not input_match:
+                input_match = re.search(r"Action Input:\s*(\{.*?\})", response, re.DOTALL)
+
+            if action_match:
                 tool_name = action_match.group(1).strip()
-                try:
-                    params = json.loads(input_match.group(1))
-                except:
-                    params = {}
+                params = {}
+
+                if input_match:
+                    try:
+                        params = json.loads(input_match.group(1))
+                    except json.JSONDecodeError:
+                        # Oddiy fallback
+                        params = {"input": input_match.group(1)}
 
                 observation = self.tools.execute(tool_name, params)
-                messages.append({"role": "user", "content": f"Observation: {observation}"})
+                messages.append({
+                    "role": "user",
+                    "content": f"Observation (tool natijasi):\n{observation}\n\nDavom et. Agar vazifa tugagan bo‘lsa Final Answer ber."
+                })
             else:
-                # Agar format bo‘lmasa, to‘g‘ridan-to‘g‘ri javob deb hisoblaymiz
+                # Format to‘g‘ri bo‘lmasa ham javob sifatida qaytaramiz
                 self.memory.add_conversation("assistant", response)
                 return response
 
-        return "Maksimal qadamlar soniga yetdim. Iltimos, so‘rovni soddalashtiring."
+        return "Maksimal qadamlar soniga yetdim. So‘rovni kichikroq qismlarga bo‘lib bering."

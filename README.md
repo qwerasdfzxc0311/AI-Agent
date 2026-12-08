@@ -1,85 +1,54 @@
-# Universal AI Agent (Local Only)
+# Universal AI Agent v3 — Mustaqil Agent
 
-**Tashqi API’siz, to‘liq local ishlaydigan kuchli AI Agent**
+**To‘liq local, mustaqil ishlaydigan, kod yozib bera oladigan kuchli AI Agent**
 
-- Faqat **Ollama** (local model) ishlatadi
-- Internetdan ma’lumot olish imkoniyati bor (`web_search`, `browse_page`)
-- Keng bilim bazasi mavjud
-- Termux + Desktop + GitHub uchun mos
+Bu versiyada agent:
+- O‘zi tushunadi va reja tuzadi
+- Termuxda kod yozadi va ishlatadi
+- Loyiha yaratib bera oladi (“menga bot yasab ber”, “sayt qil” va h.k.)
+- Internetdan ma’lumot oladi
+- Xotiraga ega va o‘rganadi
+- Tashqi pullik API’siz ishlaydi (faqat Ollama)
 
 ## Talablar
 
-1. **Ollama** o‘rnatilgan bo‘lishi kerak
-2. Kamida bitta model yuklab olingan bo‘lishi kerak (masalan `llama3.2`, `phi3`, `qwen2.5`, `gemma2` va h.k.)
+- **Ollama** o‘rnatilgan bo‘lishi shart
+- Yaxshi model tavsiya etiladi: `llama3.2`, `phi3`, `qwen2.5`, `gemma2`, `llama3.1`
 
-### Ollama o‘rnatish
-
-**Termux:**
 ```bash
+# Termux uchun misol
 pkg install ollama
 ollama serve &
 ollama pull llama3.2
 ```
 
-**Linux / macOS / Windows:**
-[https://ollama.com](https://ollama.com) dan o‘rnating, keyin:
-```bash
-ollama pull llama3.2
-```
-
-## O‘rnatish va ishga tushirish
+## O‘rnatish
 
 ```bash
 git clone https://github.com/qwerasdfzxc0311/AI-Agent.git
 cd AI-Agent
 pip install -r requirements.txt
-
-# Sozlamalarni ko‘rib chiqing (ixtiyoriy)
-cp .env.example .env
-
-# Ishga tushirish
 python main.py
 ```
 
-## Asosiy imkoniyatlar
+## Imkoniyatlar
 
-- To‘liq local (tashqi API kalit kerak emas)
+- Mustaqil reja tuzish va bajarish
+- Python kodi yozish va ishga tushirish
+- Fayllar yaratish / tahrirlash
+- Terminal buyruqlari
 - Internet qidiruv va sahifa o‘qish
-- Python kod bajarish
-- Terminal buyruqlari (xavfsiz)
-- Fayl tizimi bilan ishlash
+- Bilim bazasiga yangi ma’lumot qo‘shish
 - Uzoq muddatli xotira
-- Keng bilim bazasi
-- ReAct uslubidagi agent
+- Loyiha struktura yasash
 
-## Tavsiya etiladigan modellar (Ollama)
+## Misollar
 
-| Model          | Hajmi     | Tavsiya          |
-|----------------|-----------|------------------|
-| llama3.2       | 2B / 3B   | Yengil va yaxshi |
-| phi3           | 3.8B      | Juda yaxshi      |
-| qwen2.5        | 3B / 7B   | Kuchli           |
-| gemma2         | 2B / 9B   | Yaxshi           |
-| llama3.1       | 8B        | Eng kuchli       |
+- “Menga oddiy kalkulyator yasab ber”
+- “Telegram bot shablonini yoz”
+- “Termuxda ishlaydigan to-do app qil”
+- “Bu xatoni tuzat”
+- “GitHub uchun README yozib ber”
 
-## Struktura
-
-```
-AI-Agent/
-├── main.py
-├── config.py
-├── requirements.txt
-├── .env.example
-├── run.sh
-├── agent/
-│   ├── core.py
-│   ├── llm.py
-│   ├── memory.py
-│   ├── tools.py
-│   └── prompts.py
-└── knowledge/
-    └── base.md          ← Keng bilim bazasi
-```
-
-**Muallif**: qwerasdfzxc0311  
-**Versiya**: 2.0 — Fully Local Universal AI Agent
+---
+**Versiya**: 3.0 — Autonomous Local Agent
