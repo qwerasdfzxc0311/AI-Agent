@@ -1,49 +1,20 @@
 import os
 import subprocess
+import sys
 from datetime import datetime
 
-import requests
-from bs4 import BeautifulSoup
-from duckduckgo_search import DDGS
-
 SAFE_BUILTINS = {
-    "print": print,
-    "len": len,
-    "str": str,
-    "int": int,
-    "float": float,
-    "list": list,
-    "dict": dict,
-    "set": set,
-    "tuple": tuple,
-    "range": range,
-    "sum": sum,
-    "min": min,
-    "max": max,
-    "abs": abs,
-    "round": round,
-    "sorted": sorted,
-    "enumerate": enumerate,
-    "zip": zip,
-    "map": map,
-    "filter": filter,
-    "True": True,
-    "False": False,
-    "None": None,
-    "isinstance": isinstance,
-    "repr": repr,
+    "print": print, "len": len, "str": str, "int": int, "float": float,
+    "list": list, "dict": dict, "set": set, "tuple": tuple, "range": range,
+    "sum": sum, "min": min, "max": max, "abs": abs, "round": round,
+    "sorted": sorted, "enumerate": enumerate, "zip": zip, "map": map,
+    "filter": filter, "True": True, "False": False, "None": None,
+    "isinstance": isinstance, "repr": repr,
 }
 
 DANGEROUS = (
-    "rm -rf",
-    "mkfs",
-    "dd if=",
-    ":(){",
-    "shutdown",
-    "reboot",
-    "poweroff",
-    "> /dev/",
-    "chmod -r 777 /",
+    "rm -rf", "mkfs", "dd if=", ":(){", "shutdown", "reboot", "poweroff",
+    "> /dev/", "chmod -r 777 /",
 )
 
 
@@ -54,14 +25,19 @@ class ToolRegistry:
             "web_search": self.web_search,
             "browse_page": self.browse_page,
             "run_python": self.run_python,
+            "run_file": self.run_file,
             "run_terminal": self.run_terminal,
             "read_file": self.read_file,
             "write_file": self.write_file,
+            "edit_file": self.edit_file,
             "append_file": self.append_file,
             "list_dir": self.list_dir,
             "make_dir": self.make_dir,
             "search_files": self.search_files,
             "scaffold_project": self.scaffold_project,
+            "git_status": self.git_status,
+            "git_diff": self.git_diff,
+            "git_commit": self.git_commit,
             "get_time": self.get_time,
             "calculator": self.calculator,
             "add_knowledge": self.add_knowledge,
@@ -74,14 +50,19 @@ class ToolRegistry:
             '- web_search: {"query": "matn"}',
             '- browse_page: {"url": "https://..."}',
             '- run_python: {"code": "python kodi"}',
+            '- run_file: {"path": "main.py"}',
             '- run_terminal: {"command": "ls"}',
             '- read_file: {"path": "fayl"}',
             '- write_file: {"path": "fayl", "content": "matn"}',
+            '- edit_file: {"path": "fayl", "old": "eski", "new": "yangi"}',
             '- append_file: {"path": "fayl", "content": "matn"}',
             '- list_dir: {"path": "."}',
             '- make_dir: {"path": "papka"}',
             '- search_files: {"path": ".", "query": "soz"}',
-            '- scaffold_project: {"name": "myapp", "kind": "todo|calculator|flask|script"}',
+            '- scaffold_project: {"name": "myapp", "kind": "todo|calculator|flask|script|notes"}',
+            '- git_status: {}',
+            '- git_diff: {}',
+            '- git_commit: {"message": "xabar", "paths": ["projects/app/main.py"]}',
             '- get_time: {}',
             '- calculator: {"expression": "2+2"}',
             '- add_knowledge: {"fact": "matn"}',
@@ -101,9 +82,10 @@ class ToolRegistry:
         except TypeError as e:
             return "Parametr xatosi: " + str(e)
         except Exception as e:
-            return "Tool xatosi: " + str(e)
+            return "Tool xatosi: " + type(e).__name__ + ": " + str(e)
 
     def web_search(self, query: str) -> str:
+        from duckduckgo_search import DDGS
         with DDGS() as ddgs:
             results = list(ddgs.text(query, max_results=5))
         if not results:
@@ -114,6 +96,8 @@ class ToolRegistry:
         return "\n\n".join(parts)
 
     def browse_page(self, url: str) -> str:
+        import requests
+        from bs4 import BeautifulSoup
         if not str(url).startswith(("http://", "https://")):
             return "Faqat http yoki https URL"
         r = requests.get(url, timeout=12, headers={"User-Agent": "Mozilla/5.0"})
@@ -128,20 +112,33 @@ class ToolRegistry:
         shown = {k: v for k, v in local.items() if not k.startswith("_")}
         return "Natija:\n" + repr(shown) if shown else "Kod bajarildi"
 
+    def run_file(self, path: str) -> str:
+        if not str(path).endswith(".py"):
+            return "Faqat .py fayl"
+        if not os.path.isfile(path):
+            return "Fayl yo'q: " + path
+        folder = os.path.dirname(os.path.abspath(path)) or "."
+        result = subprocess.run(
+            [sys.executable, os.path.abspath(path)],
+            cwd=folder,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        out = (result.stdout + result.stderr).strip()
+        return (out[:4000] if out else "Chiqish yo'q") + "\nexit=" + str(result.returncode)
+
     def run_terminal(self, command: str) -> str:
         low = command.lower()
         if any(d in low for d in DANGEROUS):
             return "Xavfli buyruq bloklandi"
-        result = subprocess.run(
-            command, shell=True, capture_output=True, text=True, timeout=40
-        )
+        result = subprocess.run(command, shell=True, capture_output=True, text=True, timeout=40)
         out = (result.stdout + result.stderr).strip()
         return (out[:4000] if out else "Bajarildi") + "\nexit=" + str(result.returncode)
 
     def read_file(self, path: str) -> str:
         with open(path, "r", encoding="utf-8") as f:
-            data = f.read()
-        return data[:8000]
+            return f.read()[:8000]
 
     def write_file(self, path: str, content: str) -> str:
         folder = os.path.dirname(path)
@@ -149,7 +146,19 @@ class ToolRegistry:
             os.makedirs(folder, exist_ok=True)
         with open(path, "w", encoding="utf-8") as f:
             f.write(content)
-        return "Yozildi: " + path
+        return "Yozildi: " + path + " (" + str(len(content)) + " belgi)"
+
+    def edit_file(self, path: str, old: str, new: str) -> str:
+        with open(path, "r", encoding="utf-8") as f:
+            text = f.read()
+        count = text.count(old)
+        if count == 0:
+            return "Eski matn topilmadi"
+        if count > 1:
+            return "Eski matn " + str(count) + " marta bor. Uzunroq parcha bering"
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text.replace(old, new, 1))
+        return "Tahrirlandi: " + path
 
     def append_file(self, path: str, content: str) -> str:
         with open(path, "a", encoding="utf-8") as f:
@@ -194,94 +203,184 @@ class ToolRegistry:
         root = os.path.join("projects", safe)
         os.makedirs(root, exist_ok=True)
         kind = (kind or "script").lower()
+        extra = ""
         if kind == "todo":
-            code = (
-                "import json, os\n"
-                "FILE = 'todos.json'\n\n"
-                "def load():\n"
-                "    if not os.path.exists(FILE):\n"
-                "        return []\n"
-                "    with open(FILE, encoding='utf-8') as f:\n"
-                "        return json.load(f)\n\n"
-                "def save(items):\n"
-                "    with open(FILE, 'w', encoding='utf-8') as f:\n"
-                "        json.dump(items, f, ensure_ascii=False, indent=2)\n\n"
-                "def main():\n"
-                "    items = load()\n"
-                "    while True:\n"
-                "        cmd = input('add/list/done/quit> ').strip()\n"
-                "        if cmd == 'quit':\n"
-                "            break\n"
-                "        if cmd == 'list':\n"
-                "            for i, it in enumerate(items):\n"
-                "                mark = 'x' if it['done'] else ' '\n"
-                "                print(f'[{mark}] {i} {it[\"text\"]}')\n"
-                "        elif cmd.startswith('add '):\n"
-                "            items.append({'text': cmd[4:], 'done': False})\n"
-                "            save(items)\n"
-                "        elif cmd.startswith('done '):\n"
-                "            items[int(cmd[5:])]['done'] = True\n"
-                "            save(items)\n\n"
-                "if __name__ == '__main__':\n"
-                "    main()\n"
-            )
+            code = TODO
         elif kind == "calculator":
-            code = (
-                "def main():\n"
-                "    print('Chiqish: q')\n"
-                "    while True:\n"
-                "        expr = input('> ').strip()\n"
-                "        if expr in ('q', 'quit'):\n"
-                "            break\n"
-                "        try:\n"
-                "            print(eval(expr, {'__builtins__': {}}, {}))\n"
-                "        except Exception as e:\n"
-                "            print('Xato:', e)\n\n"
-                "if __name__ == '__main__':\n"
-                "    main()\n"
-            )
+            code = CALC
         elif kind == "flask":
-            code = (
-                "from flask import Flask\n"
-                "app = Flask(__name__)\n\n"
-                "@app.get('/')\n"
-                "def home():\n"
-                "    return 'Salom'\n\n"
-                "if __name__ == '__main__':\n"
-                "    app.run(host='127.0.0.1', port=5000)\n"
-            )
-            with open(os.path.join(root, "requirements.txt"), "w", encoding="utf-8") as f:
-                f.write("flask>=3.0.0\n")
+            code = FLASK
+            extra = "flask>=3.0.0\n"
+        elif kind == "notes":
+            code = NOTES
         else:
-            code = (
-                "def main():\n"
-                "    print('Salom, " + safe + "')\n\n"
-                "if __name__ == '__main__':\n"
-                "    main()\n"
-            )
+            code = SCRIPT.replace("APPNAME", safe)
         with open(os.path.join(root, "main.py"), "w", encoding="utf-8") as f:
             f.write(code)
         with open(os.path.join(root, "README.md"), "w", encoding="utf-8") as f:
             f.write("# " + safe + "\n\nIshga tushirish: python main.py\n")
+        if extra:
+            with open(os.path.join(root, "requirements.txt"), "w", encoding="utf-8") as f:
+                f.write(extra)
         return "Loyiha yaratildi: " + root + " (" + kind + ")"
+
+    def _git(self, args):
+        result = subprocess.run(["git"] + args, capture_output=True, text=True, timeout=30)
+        out = (result.stdout + result.stderr).strip()
+        return (out[:3000] if out else "ok") + "\nexit=" + str(result.returncode)
+
+    def git_status(self) -> str:
+        return self._git(["status", "--short"])
+
+    def git_diff(self) -> str:
+        return self._git(["diff", "--stat"])
+
+    def git_commit(self, message: str, paths: list) -> str:
+        if not message or not str(message).strip():
+            return "Commit xabari kerak"
+        if not isinstance(paths, list) or not paths:
+            return "paths ro'yxati kerak"
+        clean = []
+        for p in paths:
+            text = str(p)
+            base = os.path.basename(text)
+            if base == ".env" or text.endswith(".env") or "memory.json" in text:
+                return "Maxfiy yoki xotira faylini commit qilib bo'lmaydi: " + text
+            clean.append(text)
+        add = self._git(["add", "--"] + clean)
+        if "exit=0" not in add.splitlines()[-1]:
+            return add
+        return self._git(["commit", "-m", message])
 
     def get_time(self) -> str:
         return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
     def calculator(self, expression: str) -> str:
+        if len(expression) > 200:
+            return "Ifoda juda uzun"
         return str(eval(expression, {"__builtins__": {}}, {}))
 
     def add_knowledge(self, fact: str) -> str:
         os.makedirs("knowledge", exist_ok=True)
-        with open("knowledge/base.md", "a", encoding="utf-8") as f:
-            f.write("\n- " + fact.strip() + "\n")
-        return "Bilim qo'shildi"
+        with open("knowledge/learned.md", "a", encoding="utf-8") as f:
+            f.write("- " + fact.strip() + "\n")
+        return "Bilim qo'shildi: knowledge/learned.md"
 
     def get_knowledge(self) -> str:
-        with open("knowledge/base.md", "r", encoding="utf-8") as f:
-            return f.read()[:6000]
+        chunks = []
+        for name in ("base.md", "recipes.md", "patterns.md", "learned.md"):
+            path = os.path.join("knowledge", name)
+            if os.path.exists(path):
+                with open(path, "r", encoding="utf-8") as f:
+                    chunks.append("# " + name + "\n" + f.read()[:1800])
+        return "\n\n".join(chunks)[:6000] if chunks else "Bilim yo'q"
 
     def remember(self, fact: str) -> str:
         if self.memory is not None:
             self.memory.add_fact(fact.strip())
-        return "Xotiraga yozildi"
+            return "Xotiraga yozildi"
+        return "Xotira ulanmagan"
+
+
+TODO = """import json, os
+FILE = "todos.json"
+
+def load():
+    if not os.path.exists(FILE):
+        return []
+    with open(FILE, encoding="utf-8") as f:
+        return json.load(f)
+
+def save(items):
+    with open(FILE, "w", encoding="utf-8") as f:
+        json.dump(items, f, ensure_ascii=False, indent=2)
+
+def main():
+    items = load()
+    while True:
+        cmd = input("add/list/done/quit> ").strip()
+        if cmd == "quit":
+            break
+        if cmd == "list":
+            for i, it in enumerate(items):
+                mark = "x" if it["done"] else " "
+                print(f"[{mark}] {i} {it['text']}")
+        elif cmd.startswith("add "):
+            items.append({"text": cmd[4:], "done": False})
+            save(items)
+        elif cmd.startswith("done "):
+            items[int(cmd[5:])]["done"] = True
+            save(items)
+
+if __name__ == "__main__":
+    main()
+"""
+
+CALC = """def main():
+    print("Chiqish: q")
+    while True:
+        expr = input("> ").strip()
+        if expr in ("q", "quit"):
+            break
+        try:
+            print(eval(expr, {"__builtins__": {}}, {}))
+        except Exception as e:
+            print("Xato:", e)
+
+if __name__ == "__main__":
+    main()
+"""
+
+FLASK = """from flask import Flask
+app = Flask(__name__)
+
+@app.get("/")
+def home():
+    return "Salom"
+
+if __name__ == "__main__":
+    app.run(host="127.0.0.1", port=5000)
+"""
+
+NOTES = """import json, os
+FILE = "notes.json"
+
+def load():
+    if not os.path.exists(FILE):
+        return []
+    with open(FILE, encoding="utf-8") as f:
+        return json.load(f)
+
+def save(items):
+    with open(FILE, "w", encoding="utf-8") as f:
+        json.dump(items, f, ensure_ascii=False, indent=2)
+
+def main():
+    items = load()
+    while True:
+        cmd = input("add/list/find/quit> ").strip()
+        if cmd == "quit":
+            break
+        if cmd == "list":
+            for i, it in enumerate(items):
+                print(i, it["title"])
+        elif cmd.startswith("add "):
+            title, _, body = cmd[4:].partition("|")
+            items.append({"title": title.strip(), "body": body.strip()})
+            save(items)
+        elif cmd.startswith("find "):
+            q = cmd[5:].lower()
+            for it in items:
+                if q in it["title"].lower() or q in it["body"].lower():
+                    print(it["title"], "-", it["body"])
+
+if __name__ == "__main__":
+    main()
+"""
+
+SCRIPT = """def main():
+    print("Salom, APPNAME")
+
+if __name__ == "__main__":
+    main()
+"""
