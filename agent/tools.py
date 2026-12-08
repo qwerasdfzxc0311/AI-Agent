@@ -1,315 +1,287 @@
 import os
-import json
 import subprocess
-import platform
-import socket
 from datetime import datetime
-from pathlib import Path
-from duckduckgo_search import DDGS
+
 import requests
 from bs4 import BeautifulSoup
+from duckduckgo_search import DDGS
+
+SAFE_BUILTINS = {
+    "print": print,
+    "len": len,
+    "str": str,
+    "int": int,
+    "float": float,
+    "list": list,
+    "dict": dict,
+    "set": set,
+    "tuple": tuple,
+    "range": range,
+    "sum": sum,
+    "min": min,
+    "max": max,
+    "abs": abs,
+    "round": round,
+    "sorted": sorted,
+    "enumerate": enumerate,
+    "zip": zip,
+    "map": map,
+    "filter": filter,
+    "True": True,
+    "False": False,
+    "None": None,
+    "isinstance": isinstance,
+    "repr": repr,
+}
+
+DANGEROUS = (
+    "rm -rf",
+    "mkfs",
+    "dd if=",
+    ":(){",
+    "shutdown",
+    "reboot",
+    "poweroff",
+    "> /dev/",
+    "chmod -r 777 /",
+)
+
 
 class ToolRegistry:
-    def __init__(self):
+    def __init__(self, memory=None):
+        self.memory = memory
         self.tools = {
-            # Internet
             "web_search": self.web_search,
             "browse_page": self.browse_page,
-            "http_get": self.http_get,
-
-            # Kod va terminal
             "run_python": self.run_python,
             "run_terminal": self.run_terminal,
-
-            # Fayl tizimi
             "read_file": self.read_file,
             "write_file": self.write_file,
             "append_file": self.append_file,
             "list_dir": self.list_dir,
             "make_dir": self.make_dir,
-            "delete_file": self.delete_file,
-            "file_exists": self.file_exists,
-            "get_file_info": self.get_file_info,
-
-            # Bilim va xotira
-            "add_knowledge": self.add_knowledge,
-            "get_knowledge": self.get_knowledge,
-            "search_knowledge": self.search_knowledge,
-
-            # Yordamchi
+            "search_files": self.search_files,
+            "scaffold_project": self.scaffold_project,
             "get_time": self.get_time,
             "calculator": self.calculator,
-            "get_system_info": self.get_system_info,
-            "json_pretty": self.json_pretty,
-            "download_file": self.download_file,
+            "add_knowledge": self.add_knowledge,
+            "get_knowledge": self.get_knowledge,
+            "remember": self.remember,
         }
 
     def get_tools_description(self) -> str:
-        desc = {
-            "web_search": "Internetdan qidirish. Input: {\"query\": \"so‘rov\"}",
-            "browse_page": "URL dagi sahifani o‘qish. Input: {\"url\": \"https://...\"}",
-            "http_get": "Oddiy GET so‘rov. Input: {\"url\": \"https://...\"}",
-            "run_python": "Python kodini bajarish. Input: {\"code\": \"kod\"}",
-            "run_terminal": "Terminal buyrug‘i. Input: {\"command\": \"ls -la\"}",
-            "read_file": "Faylni o‘qish. Input: {\"path\": \"fayl.py\"}",
-            "write_file": "Faylga yozish (ustidan). Input: {\"path\": \"fayl.py\", \"content\": \"kod\"}",
-            "append_file": "Fayl oxiriga qo‘shish. Input: {\"path\": \"fayl.py\", \"content\": \"kod\"}",
-            "list_dir": "Papkani ko‘rish. Input: {\"path\": \".\"}",
-            "make_dir": "Papka yaratish. Input: {\"path\": \"nom\"}",
-            "delete_file": "Faylni o‘chirish. Input: {\"path\": \"fayl.txt\"}",
-            "file_exists": "Fayl bormi-yo‘qmi. Input: {\"path\": \"fayl.txt\"}",
-            "get_file_info": "Fayl haqida ma’lumot. Input: {\"path\": \"fayl.txt\"}",
-            "add_knowledge": "Bilim bazasiga qo‘shish. Input: {\"fact\": \"matn\"}",
-            "get_knowledge": "Butun bilim bazasini olish. Input: {}",
-            "search_knowledge": "Bilim bazasidan qidirish. Input: {\"query\": \"so‘z\"}",
-            "get_time": "Hozirgi vaqt. Input: {}",
-            "calculator": "Hisoblash. Input: {\"expression\": \"2+2*10\"}",
-            "get_system_info": "Tizim haqida ma’lumot. Input: {}",
-            "json_pretty": "JSON ni chiroyli qilish. Input: {\"data\": \"{...}\"}",
-            "download_file": "Faylni internetdan yuklab olish. Input: {\"url\": \"https://...\", \"path\": \"fayl.zip\"}",
-        }
-        return "\n".join(f"- {k}: {v}" for k, v in desc.items())
+        lines = [
+            '- web_search: {"query": "matn"}',
+            '- browse_page: {"url": "https://..."}',
+            '- run_python: {"code": "python kodi"}',
+            '- run_terminal: {"command": "ls"}',
+            '- read_file: {"path": "fayl"}',
+            '- write_file: {"path": "fayl", "content": "matn"}',
+            '- append_file: {"path": "fayl", "content": "matn"}',
+            '- list_dir: {"path": "."}',
+            '- make_dir: {"path": "papka"}',
+            '- search_files: {"path": ".", "query": "soz"}',
+            '- scaffold_project: {"name": "myapp", "kind": "todo|calculator|flask|script"}',
+            '- get_time: {}',
+            '- calculator: {"expression": "2+2"}',
+            '- add_knowledge: {"fact": "matn"}',
+            '- get_knowledge: {}',
+            '- remember: {"fact": "eslab qol"}',
+        ]
+        return "\n".join(lines)
 
     def execute(self, name: str, params: dict) -> str:
-        if name not in self.tools:
-            return f"Xato: '{name}' tool topilmadi.\nMavjud tool’lar: {', '.join(sorted(self.tools.keys()))}"
+        fn = self.tools.get(name)
+        if fn is None:
+            return "Noma'lum tool: " + name
+        if not isinstance(params, dict):
+            return "Parametrlar JSON obyekt bo'lishi kerak"
         try:
-            result = self.tools[name](**params)
-            return str(result)
+            return str(fn(**params))
         except TypeError as e:
-            return f"Parametr xatosi ({name}): {e}"
+            return "Parametr xatosi: " + str(e)
         except Exception as e:
-            return f"Tool xatosi ({name}): {type(e).__name__}: {e}"
+            return "Tool xatosi: " + str(e)
 
-    # ==================== INTERNET ====================
     def web_search(self, query: str) -> str:
-        try:
-            with DDGS() as ddgs:
-                results = list(ddgs.text(query, max_results=7))
-            if not results:
-                return "Hech narsa topilmadi."
-            lines = []
-            for i, r in enumerate(results, 1):
-                lines.append(f"{i}. {r.get('title', '')}\n   {r.get('href', '')}\n   {r.get('body', '')[:280]}")
-            return "\n\n".join(lines)
-        except Exception as e:
-            return f"Qidiruv xatosi: {e}"
+        with DDGS() as ddgs:
+            results = list(ddgs.text(query, max_results=5))
+        if not results:
+            return "Topilmadi"
+        parts = []
+        for r in results:
+            parts.append(r.get("title", "") + "\n" + r.get("href", "") + "\n" + r.get("body", "")[:280])
+        return "\n\n".join(parts)
 
     def browse_page(self, url: str) -> str:
-        try:
-            headers = {"User-Agent": "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36"}
-            r = requests.get(url, timeout=15, headers=headers)
-            r.raise_for_status()
-            soup = BeautifulSoup(r.text, "html.parser")
-            for tag in soup(["script", "style", "noscript", "iframe"]):
-                tag.decompose()
-            text = soup.get_text(separator="\n", strip=True)
-            return text[:6000]
-        except Exception as e:
-            return f"Sahifani o‘qib bo‘lmadi: {e}"
+        if not str(url).startswith(("http://", "https://")):
+            return "Faqat http yoki https URL"
+        r = requests.get(url, timeout=12, headers={"User-Agent": "Mozilla/5.0"})
+        soup = BeautifulSoup(r.text, "html.parser")
+        for tag in soup(["script", "style", "noscript"]):
+            tag.decompose()
+        return soup.get_text(separator="\n", strip=True)[:5000]
 
-    def http_get(self, url: str) -> str:
-        try:
-            r = requests.get(url, timeout=12, headers={"User-Agent": "Mozilla/5.0"})
-            return f"Status: {r.status_code}\n\n{r.text[:4000]}"
-        except Exception as e:
-            return f"HTTP xatosi: {e}"
-
-    # ==================== KOD ====================
     def run_python(self, code: str) -> str:
-        try:
-            safe_builtins = {
-                "print": print, "len": len, "str": str, "int": int, "float": float,
-                "list": list, "dict": dict, "set": set, "tuple": tuple,
-                "range": range, "sum": sum, "min": min, "max": max, "abs": abs,
-                "round": round, "sorted": sorted, "enumerate": enumerate,
-                "zip": zip, "map": map, "filter": filter, "any": any, "all": all,
-                "True": True, "False": False, "None": None, "bool": bool,
-                "type": type, "isinstance": isinstance, "hasattr": hasattr,
-            }
-            local_vars = {}
-            exec(code, {"__builtins__": safe_builtins}, local_vars)
-            important = {k: v for k, v in local_vars.items() if not k.startswith("_")}
-            if important:
-                return "Natija:\n" + "\n".join(f"{k} = {repr(v)}" for k, v in important.items())
-            return "Kod muvaffaqiyatli bajarildi."
-        except Exception as e:
-            return f"Python xatosi: {type(e).__name__}: {e}"
+        local = {}
+        exec(code, {"__builtins__": SAFE_BUILTINS}, local)
+        shown = {k: v for k, v in local.items() if not k.startswith("_")}
+        return "Natija:\n" + repr(shown) if shown else "Kod bajarildi"
 
     def run_terminal(self, command: str) -> str:
-        dangerous = [
-            "rm -rf /", "rm -rf *", "mkfs", "dd if=", ":(){", "shutdown",
-            "reboot", "> /dev/sd", "chmod -R 777 /", "mv /* ", "wget -O- | sh"
-        ]
-        cmd_lower = command.lower().strip()
-        if any(d in cmd_lower for d in dangerous):
-            return "Xavfli buyruq bloklandi!"
-        try:
-            result = subprocess.run(
-                command, shell=True, capture_output=True, text=True, timeout=60
-            )
-            output = (result.stdout + result.stderr).strip()
-            return output[:5000] if output else "Buyruq bajarildi (chiqish yo‘q)."
-        except subprocess.TimeoutExpired:
-            return "Buyruq 60 soniyadan oshdi."
-        except Exception as e:
-            return f"Terminal xatosi: {e}"
+        low = command.lower()
+        if any(d in low for d in DANGEROUS):
+            return "Xavfli buyruq bloklandi"
+        result = subprocess.run(
+            command, shell=True, capture_output=True, text=True, timeout=40
+        )
+        out = (result.stdout + result.stderr).strip()
+        return (out[:4000] if out else "Bajarildi") + "\nexit=" + str(result.returncode)
 
-    # ==================== FAYL ====================
     def read_file(self, path: str) -> str:
-        try:
-            with open(path, "r", encoding="utf-8") as f:
-                content = f.read()
-            if len(content) > 10000:
-                return content[:10000] + "\n\n... [fayl juda uzun, birinchi 10000 belgi ko‘rsatildi]"
-            return content
-        except Exception as e:
-            return f"O‘qish xatosi: {e}"
+        with open(path, "r", encoding="utf-8") as f:
+            data = f.read()
+        return data[:8000]
 
     def write_file(self, path: str, content: str) -> str:
-        try:
-            Path(path).parent.mkdir(parents=True, exist_ok=True)
-            with open(path, "w", encoding="utf-8") as f:
-                f.write(content)
-            return f"Fayl yozildi: {path} ({len(content)} belgi)"
-        except Exception as e:
-            return f"Yozish xatosi: {e}"
+        folder = os.path.dirname(path)
+        if folder:
+            os.makedirs(folder, exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(content)
+        return "Yozildi: " + path
 
     def append_file(self, path: str, content: str) -> str:
-        try:
-            Path(path).parent.mkdir(parents=True, exist_ok=True)
-            with open(path, "a", encoding="utf-8") as f:
-                f.write(content)
-            return f"Fayl oxiriga qo‘shildi: {path}"
-        except Exception as e:
-            return f"Qo‘shish xatosi: {e}"
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(content)
+        return "Qo'shildi: " + path
 
     def list_dir(self, path: str = ".") -> str:
-        try:
-            p = Path(path)
-            if not p.exists():
-                return f"Papka topilmadi: {path}"
-            items = sorted(p.iterdir(), key=lambda x: (not x.is_dir(), x.name.lower()))
-            if not items:
-                return "Papka bo‘sh."
-            lines = []
-            for item in items:
-                icon = "📁" if item.is_dir() else "📄"
-                size = f" ({item.stat().st_size} bayt)" if item.is_file() else ""
-                lines.append(f"{icon} {item.name}{size}")
-            return "\n".join(lines)
-        except Exception as e:
-            return f"Xato: {e}"
+        names = sorted(os.listdir(path))
+        if not names:
+            return "Bo'sh"
+        lines = []
+        for name in names:
+            kind = "dir" if os.path.isdir(os.path.join(path, name)) else "file"
+            lines.append(kind + " " + name)
+        return "\n".join(lines)
 
     def make_dir(self, path: str) -> str:
-        try:
-            Path(path).mkdir(parents=True, exist_ok=True)
-            return f"Papka yaratildi: {path}"
-        except Exception as e:
-            return f"Xato: {e}"
+        os.makedirs(path, exist_ok=True)
+        return "Papka: " + path
 
-    def delete_file(self, path: str) -> str:
-        try:
-            p = Path(path)
-            if not p.exists():
-                return f"Fayl/papka topilmadi: {path}"
-            if p.is_dir():
-                return "Xavfsizlik uchun papkalarni o‘chirish o‘chirilgan. Faqat fayllarni o‘chirish mumkin."
-            p.unlink()
-            return f"Fayl o‘chirildi: {path}"
-        except Exception as e:
-            return f"O‘chirish xatosi: {e}"
+    def search_files(self, query: str, path: str = ".") -> str:
+        hits = []
+        for root, dirs, files in os.walk(path):
+            dirs[:] = [d for d in dirs if d not in (".git", "venv", "__pycache__", ".venv")]
+            for name in files:
+                if not name.endswith((".py", ".md", ".txt", ".json", ".env.example")):
+                    continue
+                full = os.path.join(root, name)
+                try:
+                    with open(full, "r", encoding="utf-8") as f:
+                        text = f.read()
+                except OSError:
+                    continue
+                if query.lower() in text.lower() or query.lower() in name.lower():
+                    hits.append(full)
+                if len(hits) >= 30:
+                    return "\n".join(hits)
+        return "\n".join(hits) if hits else "Topilmadi"
 
-    def file_exists(self, path: str) -> str:
-        return "Ha, mavjud" if Path(path).exists() else "Yo‘q, mavjud emas"
-
-    def get_file_info(self, path: str) -> str:
-        try:
-            p = Path(path)
-            if not p.exists():
-                return f"Topilmadi: {path}"
-            stat = p.stat()
-            return (
-                f"Yo‘l: {p.resolve()}\n"
-                f"Turi: {'Papka' if p.is_dir() else 'Fayl'}\n"
-                f"Hajmi: {stat.st_size} bayt\n"
-                f"O‘zgartirilgan: {datetime.fromtimestamp(stat.st_mtime)}"
+    def scaffold_project(self, name: str, kind: str = "script") -> str:
+        safe = "".join(ch for ch in name if ch.isalnum() or ch in "-_") or "app"
+        root = os.path.join("projects", safe)
+        os.makedirs(root, exist_ok=True)
+        kind = (kind or "script").lower()
+        if kind == "todo":
+            code = (
+                "import json, os\n"
+                "FILE = 'todos.json'\n\n"
+                "def load():\n"
+                "    if not os.path.exists(FILE):\n"
+                "        return []\n"
+                "    with open(FILE, encoding='utf-8') as f:\n"
+                "        return json.load(f)\n\n"
+                "def save(items):\n"
+                "    with open(FILE, 'w', encoding='utf-8') as f:\n"
+                "        json.dump(items, f, ensure_ascii=False, indent=2)\n\n"
+                "def main():\n"
+                "    items = load()\n"
+                "    while True:\n"
+                "        cmd = input('add/list/done/quit> ').strip()\n"
+                "        if cmd == 'quit':\n"
+                "            break\n"
+                "        if cmd == 'list':\n"
+                "            for i, it in enumerate(items):\n"
+                "                mark = 'x' if it['done'] else ' '\n"
+                "                print(f'[{mark}] {i} {it[\"text\"]}')\n"
+                "        elif cmd.startswith('add '):\n"
+                "            items.append({'text': cmd[4:], 'done': False})\n"
+                "            save(items)\n"
+                "        elif cmd.startswith('done '):\n"
+                "            items[int(cmd[5:])]['done'] = True\n"
+                "            save(items)\n\n"
+                "if __name__ == '__main__':\n"
+                "    main()\n"
             )
-        except Exception as e:
-            return f"Xato: {e}"
+        elif kind == "calculator":
+            code = (
+                "def main():\n"
+                "    print('Chiqish: q')\n"
+                "    while True:\n"
+                "        expr = input('> ').strip()\n"
+                "        if expr in ('q', 'quit'):\n"
+                "            break\n"
+                "        try:\n"
+                "            print(eval(expr, {'__builtins__': {}}, {}))\n"
+                "        except Exception as e:\n"
+                "            print('Xato:', e)\n\n"
+                "if __name__ == '__main__':\n"
+                "    main()\n"
+            )
+        elif kind == "flask":
+            code = (
+                "from flask import Flask\n"
+                "app = Flask(__name__)\n\n"
+                "@app.get('/')\n"
+                "def home():\n"
+                "    return 'Salom'\n\n"
+                "if __name__ == '__main__':\n"
+                "    app.run(host='127.0.0.1', port=5000)\n"
+            )
+            with open(os.path.join(root, "requirements.txt"), "w", encoding="utf-8") as f:
+                f.write("flask>=3.0.0\n")
+        else:
+            code = (
+                "def main():\n"
+                "    print('Salom, " + safe + "')\n\n"
+                "if __name__ == '__main__':\n"
+                "    main()\n"
+            )
+        with open(os.path.join(root, "main.py"), "w", encoding="utf-8") as f:
+            f.write(code)
+        with open(os.path.join(root, "README.md"), "w", encoding="utf-8") as f:
+            f.write("# " + safe + "\n\nIshga tushirish: python main.py\n")
+        return "Loyiha yaratildi: " + root + " (" + kind + ")"
 
-    # ==================== BILIM ====================
-    def add_knowledge(self, fact: str) -> str:
-        try:
-            Path("knowledge").mkdir(exist_ok=True)
-            with open("knowledge/base.md", "a", encoding="utf-8") as f:
-                f.write(f"\n- {fact.strip()}\n")
-            return "Bilim bazasiga qo‘shildi."
-        except Exception as e:
-            return f"Xato: {e}"
-
-    def get_knowledge(self) -> str:
-        try:
-            with open("knowledge/base.md", "r", encoding="utf-8") as f:
-                content = f.read()
-            return content[:8000]
-        except Exception as e:
-            return f"O‘qib bo‘lmadi: {e}"
-
-    def search_knowledge(self, query: str) -> str:
-        try:
-            with open("knowledge/base.md", "r", encoding="utf-8") as f:
-                lines = f.readlines()
-            query = query.lower()
-            found = [line.strip() for line in lines if query in line.lower() and line.strip()]
-            if not found:
-                return "Bilim bazasidan hech narsa topilmadi."
-            return "Topilganlar:\n" + "\n".join(f"• {f}" for f in found[:15])
-        except Exception as e:
-            return f"Xato: {e}"
-
-    # ==================== YORDAMCHI ====================
     def get_time(self) -> str:
-        now = datetime.now()
-        return now.strftime("%Y-%m-%d %H:%M:%S") + f" | {now.strftime('%A')}"
+        return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
     def calculator(self, expression: str) -> str:
-        try:
-            result = eval(expression, {"__builtins__": {}})
-            return str(result)
-        except Exception as e:
-            return f"Hisoblash xatosi: {e}"
+        return str(eval(expression, {"__builtins__": {}}, {}))
 
-    def get_system_info(self) -> str:
-        try:
-            info = [
-                f"Tizim: {platform.system()} {platform.release()}",
-                f"Platforma: {platform.platform()}",
-                f"Protsessor: {platform.processor() or 'Noma’lum'}",
-                f"Python: {platform.python_version()}",
-                f"Hostname: {socket.gethostname()}",
-                f"Hozirgi papka: {os.getcwd()}",
-            ]
-            return "\n".join(info)
-        except Exception as e:
-            return f"Xato: {e}"
+    def add_knowledge(self, fact: str) -> str:
+        os.makedirs("knowledge", exist_ok=True)
+        with open("knowledge/base.md", "a", encoding="utf-8") as f:
+            f.write("\n- " + fact.strip() + "\n")
+        return "Bilim qo'shildi"
 
-    def json_pretty(self, data: str) -> str:
-        try:
-            obj = json.loads(data)
-            return json.dumps(obj, ensure_ascii=False, indent=2)
-        except Exception as e:
-            return f"JSON xatosi: {e}"
+    def get_knowledge(self) -> str:
+        with open("knowledge/base.md", "r", encoding="utf-8") as f:
+            return f.read()[:6000]
 
-    def download_file(self, url: str, path: str) -> str:
-        try:
-            r = requests.get(url, timeout=30, stream=True)
-            r.raise_for_status()
-            Path(path).parent.mkdir(parents=True, exist_ok=True)
-            with open(path, "wb") as f:
-                for chunk in r.iter_content(chunk_size=8192):
-                    f.write(chunk)
-            size = Path(path).stat().st_size
-            return f"Yuklab olindi: {path} ({size} bayt)"
-        except Exception as e:
-            return f"Yuklash xatosi: {e}"
+    def remember(self, fact: str) -> str:
+        if self.memory is not None:
+            self.memory.add_fact(fact.strip())
+        return "Xotiraga yozildi"

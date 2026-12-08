@@ -1,66 +1,120 @@
-import re
 import json
+import os
+import re
+
+import config
 from .llm import LLM
 from .memory import Memory
-from .tools import ToolRegistry
 from .prompts import SYSTEM_PROMPT
-import config
+from .tools import ToolRegistry
+
 
 class UniversalAgent:
-    def __init__(self, provider: str = None):
-        self.llm = LLM(provider)
+    def __init__(self):
+        self.llm = LLM()
         self.memory = Memory()
-        self.tools = ToolRegistry()
+        self.tools = ToolRegistry(self.memory)
         self.max_steps = config.MAX_STEPS
+
+    def _knowledge_excerpt(self) -> str:
+        path = os.path.join(config.KNOWLEDGE_DIR, "base.md")
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                text = f.read()
+            return text[:2200]
+        except OSError:
+            return "(bilim bazasi topilmadi)"
+
+    def _extract_json_object(self, text: str):
+        start = text.find("{")
+        if start < 0:
+            return None
+        depth = 0
+        in_str = False
+        esc = False
+        for i, ch in enumerate(text[start:], start):
+            if in_str:
+                if esc:
+                    esc = False
+                elif ch == "\\":
+                    esc = True
+                elif ch == '"':
+                    in_str = False
+                continue
+            if ch == '"':
+                in_str = True
+            elif ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+                if depth == 0:
+                    raw = text[start : i + 1]
+                    try:
+                        return json.loads(raw)
+                    except json.JSONDecodeError:
+                        return None
+        return None
 
     def run(self, user_input: str) -> str:
         self.memory.add_conversation("user", user_input)
-
-        tools_desc = self.tools.get_tools_description()
-        system = SYSTEM_PROMPT.format(tools_description=tools_desc)
-        context = self.memory.get_context(limit=10)
-
+        system = SYSTEM_PROMPT.format(
+            tools_description=self.tools.get_tools_description(),
+            knowledge_excerpt=self._knowledge_excerpt(),
+        )
         messages = [
             {"role": "system", "content": system},
-            {"role": "user", "content": f"Kontekst:\n{context}\n\nFoydalanuvchi so‘rovi: {user_input}"}
+            {
+                "role": "user",
+                "content": (
+                    "Oldingi suhbat:\n"
+                    + self.memory.get_context(limit=6)
+                    + "\n\nSo'rov: "
+                    + user_input
+                ),
+            },
         ]
 
-        for step in range(self.max_steps):
+        for _ in range(self.max_steps):
             response = self.llm.chat(messages)
-
-            if isinstance(response, str) and response.startswith("[Xato]"):
+            if response.startswith("[Xato]"):
                 return response
-
             messages.append({"role": "assistant", "content": response})
 
             if "Final Answer:" in response:
-                answer = response.split("Final Answer:")[-1].strip()
+                answer = response.split("Final Answer:", 1)[-1].strip()
                 self.memory.add_conversation("assistant", answer)
                 return answer
 
-            action_match = re.search(r"Action:\s*([\w_]+)", response, re.IGNORECASE)
-            input_match = re.search(r"Action Input:\s*(\{.*?")\s*(?=\n|Action|Thought|Final|$)", response, re.DOTALL)
+            action = re.search(r"Action:\s*([A-Za-z0-9_]+)", response)
+            if not action:
+                self.memory.add_conversation("assistant", response.strip())
+                return response.strip()
 
-            if not input_match:
-                input_match = re.search(r"Action Input:\s*(\{.*?\})", response, re.DOTALL)
+            tool_name = action.group(1)
+            after = response.split("Action Input:", 1)
+            params = self._extract_json_object(after[1]) if len(after) > 1 else None
+            if params is None:
+                messages.append(
+                    {
+                        "role": "user",
+                        "content": (
+                            "Observation: Action Input JSON noto'g'ri. "
+                            "Qayta yoz: Action va Action Input bilan, JSON bitta obyekt bo'lsin."
+                        ),
+                    }
+                )
+                continue
 
-            if action_match:
-                tool_name = action_match.group(1).strip()
-                params = {}
-                if input_match:
-                    raw = input_match.group(1).strip()
-                    try:
-                        params = json.loads(raw)
-                    except json.JSONDecodeError:
-                        params = {"input": raw}
-
-                observation = self.tools.execute(tool_name, params)
-                messages.append({
+            observation = self.tools.execute(tool_name, params)
+            messages.append(
+                {
                     "role": "user",
-                    "content": f"Observation:\n{observation}\n\nAgar vazifa tugagan bo‘lsa Final Answer ber. Aks holda davom et."
-                })
-            else:
-                self.memory.add_conversation("assistant", response)
-                return response
+                    "content": (
+                        "Observation:\n"
+                        + str(observation)
+                        + "\n\nDavom et. Tugasa Final Answer yoz."
+                    ),
+                }
+            )
 
-        return "Maksimal qadamlar soniga yetdim. So‘rovni kichikroq qismlarga bo‘lib bering."
+        return "Qadamlar tugadi. So'rovni kichikroq qilib qayta bering."

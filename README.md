@@ -1,55 +1,48 @@
 # Universal AI Agent v4
 
-**To‘liq local • Mustaqil • Ko‘p tool’li • Boy bilim bazali AI Agent**
+To'liq **local** (faqat Ollama), mustaqil ishlaydigan agent.
 
-Bu agent Ollama orqali local ishlaydi, internetdan ma’lumot oladi, kod yozadi, fayllar yaratadi va real vazifalarni bajaradi.
+U nima qila oladi:
+- so'rovni tushunib, qadamlarga bo'ladi
+- Python kod yozadi va ishga tushiradi
+- fayl va papka yaratadi
+- tayyor loyiha skeleti yasaydi (`scaffold_project`)
+- internetdan qidiradi va sahifa o'qiydi
+- xotira va bilim bazasidan foydalanadi
+- xavfli terminal buyruqlarini bloklaydi
 
-## Asosiy imkoniyatlar
-
-- 20+ tool (fayl, terminal, python, internet, bilim bazasi va h.k.)
-- Keng bilim bazasi
-- Mustaqil reja tuzish va bajarish
-- Termux + Desktop uchun mos
-- Tashqi pullik API’siz
-
-## O‘rnatish
+## Ishga tushirish
 
 ```bash
-# 1. Ollama
-pkg install ollama          # Termux
-ollama serve &
+ollama serve
 ollama pull llama3.2
 
-# 2. Agent
 git clone https://github.com/qwerasdfzxc0311/AI-Agent.git
 cd AI-Agent
 pip install -r requirements.txt
 python main.py
 ```
 
-## Misol so‘rovlar
+Modelni `.env` da almashtirish mumkin:
 
-- Menga oddiy to-do list dasturi yasab ber
-- Termux uchun kalkulyator yoz
+```
+OLLAMA_MODEL=llama3.2
+```
+
+Tavsiya: kichik telefon/Termux uchun `llama3.2` yoki `phi3`. Murakkab kod uchun `qwen2.5` yoki `llama3.1`.
+
+## Chat buyruqlari
+
+- `/help` yordam
+- `/tools` tool ro'yxati
+- `/knowledge` bilim bazasining boshi
+- `exit` chiqish
+
+## Misollar
+
+- Menga todo dasturi yasab ber
+- Kalkulyator yozib, main.py ga saqla
+- knowledge/recipes.md ni o'qib, shu shablon asosida loyiha qil
 - Bu xatoni tuzat
-- Yangi loyiha strukturasini yarat
-- Bilim bazangga yangi narsa qo‘sh
 
-## Struktura
-
-```
-AI-Agent/
-├── main.py
-├── config.py
-├── requirements.txt
-├── agent/
-│   ├── core.py
-│   ├── llm.py
-│   ├── memory.py
-│   ├── tools.py      ← ko‘p tool’lar shu yerda
-│   └── prompts.py
-└── knowledge/
-    └── base.md       ← katta bilim bazasi
-```
-
-**Versiya**: 4.0
+Versiya: 4.0
