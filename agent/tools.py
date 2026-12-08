@@ -211,27 +211,25 @@ class ToolRegistry:
         root = os.path.join("projects", safe)
         os.makedirs(root, exist_ok=True)
         kind = (kind or "script").lower()
-        extra = ""
-        if kind == "todo":
-            code = TODO
-        elif kind == "calculator":
-            code = CALC
-        elif kind == "flask":
-            code = FLASK
-            extra = "flask>=3.0.0\n"
-        elif kind == "notes":
-            code = NOTES
-        elif kind == "finance":
+        if kind == "finance":
             return self._write_finance(root, safe)
-        else:
-            code = SCRIPT.replace("APPNAME", safe)
+        if kind not in ("todo", "calculator", "flask", "notes", "script"):
+            kind = "script"
+        return self._write_simple(root, safe, kind)
+
+    def _write_simple(self, root: str, safe: str, kind: str) -> str:
+        src = os.path.join(os.path.dirname(__file__), "blueprints", kind, "main.py")
+        if not os.path.isfile(src):
+            return "shablon yo'q: " + kind
+        with open(src, "r", encoding="utf-8") as f:
+            code = f.read().replace("{name}", safe)
         with open(os.path.join(root, "main.py"), "w", encoding="utf-8") as f:
             f.write(code)
         with open(os.path.join(root, "README.md"), "w", encoding="utf-8") as f:
             f.write("# " + safe + "\n\nIshga tushirish: python main.py\n")
-        if extra:
+        if kind == "flask":
             with open(os.path.join(root, "requirements.txt"), "w", encoding="utf-8") as f:
-                f.write(extra)
+                f.write("flask>=3.0.0\n")
         return "Loyiha yaratildi: " + root + " (" + kind + ")"
 
     def _write_finance(self, root: str, safe: str) -> str:
@@ -309,38 +307,3 @@ class ToolRegistry:
             self.memory.add_fact(fact.strip())
             return "Xotiraga yozildi"
         return "Xotira ulanmagan"
-
-
-TODO = """import json, os
-FILE = \"todos.json\"
-
-def load():
-    if not os.path.exists(FILE):
-        return []
-    with open(FILE, encoding=\"utf-8\") as f:
-        return json.load(f)
-
-def save(items):
-    with open(FILE, \"w\", encoding=\"utf-8\") as f:
-        json.dump(items, f, ensure_ascii=False, indent=2)
-
-def main():
-    items = load()
-    while True:
-        cmd = input(\"add/list/done/quit> \").strip()
-        if cmd == \"quit\":
-            break
-        if cmd == \"list\":
-            for i, it in enumerate(items):
-                mark = \"x\" if it[\"done\"] else \" \"
-                print(f\"[{mark}] {i} {it['text']}\")
-        elif cmd.startswith(\"add \"):
-            items.append({\"text\": cmd[4:], \"done\": False})
-            save(items)
-        elif cmd.startswith(\"done \"):
-            items[int(cmd[5:])][\"done\"] = True
-            save(items)
-
-if __name__ == \"__main__\":
-    main()
-\"\"\"
