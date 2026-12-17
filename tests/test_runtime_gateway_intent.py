@@ -27,6 +27,16 @@ class GatewayTests(unittest.TestCase):
             self.assertFalse(gateway.execute("host.shell", {}).ok)
             self.assertFalse(gateway.execute("workspace.read", {"path": "x", "extra": 1}).ok)
 
+    def test_high_impact_tool_accepts_one_time_approval(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            gateway = ToolGateway.owner_profile(tmp)
+            gateway.register(ToolSpec("publish", "publish", {}, lambda: "ok",
+                ToolPolicy("publish", Risk.HIGH_IMPACT, requires_approval=True)))
+            denied = gateway.execute("publish", {})
+            self.assertFalse(denied.ok)
+            approved = gateway.execute("publish", {}, approve=lambda spec, args: True)
+            self.assertTrue(approved.ok)
+
     def test_custom_tool_requires_policy(self):
         with tempfile.TemporaryDirectory() as tmp:
             gateway = ToolGateway(tmp)
