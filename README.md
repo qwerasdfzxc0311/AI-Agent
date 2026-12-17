@@ -1,34 +1,46 @@
-# Universal AI Agent v6
+# Universal AI Agent
 
-Local Ollama agent. Oddiy skript ham, bir necha faylli prototip ham yasaydi.
+Local-first agent project. The existing CLI and blueprints remain available while the next-generation runtime is developed on a separate branch.
 
-## Ishga tushirish
+## Existing prototype
+
+The current `main.py` CLI uses Ollama by default and can create simple Python, Flask, notes, todo, calculator and local finance prototypes. The finance blueprint is a local SQLite ledger, not a banking integration.
+
+## Next-generation runtime
+
+Development branch: `development/universal-agent-runtime-v1`
+
+See:
+- [Architecture](ARCHITECTURE.md) — control plane, specialist roles, task lifecycle, capability domains and Android build strategy.
+- [Security policy](SECURITY.md) — tool risk levels, approval boundaries and execution invariants.
+- [Runtime principles](knowledge/runtime_principles.md) — operating rules for planning, evidence and memory.
+
+Initial runtime components:
+- Workspace path guard and deterministic tool policy.
+- Persistent SQLite task state with append-only event records.
+- Dependency-validated task plans.
+- Evidence-based acceptance evaluation.
+- Per-task step, retry, output and wall-clock budgets.
+- Docker sandbox adapter that fails closed instead of falling back to host execution.
+- Artifact inventory with SHA-256 checksums.
+- Declarative reusable skill registry.
+- Configurable OpenAI-compatible model adapter; Ollama remains the default.
+- Python and Android build container definitions.
+- Unit tests and a GitHub Actions test workflow.
+
+## Important security note
+
+The original prototype's `agent/tools.py` contains direct host-shell and dynamic Python execution. Its command-string denylist is not a security boundary. Do not expose that prototype to untrusted users or use it against important host data. The new runtime's sandbox and policy gateway must be integrated before enabling autonomous execution.
+
+## Development status
+
+These runtime components are an incremental foundation, not a finished autonomous agent. The GitHub Actions workflow and tests must pass before merging. Android SDK image construction requires the official command-line tools archive URL to be supplied at build time. APK signing, device installation, publishing, external network access and destructive operations remain separate permission-gated capabilities.
+
+## Existing CLI setup
 
 ```bash
 ollama serve
 ollama pull llama3.2
-git clone https://github.com/qwerasdfzxc0311/AI-Agent.git
-cd AI-Agent
 pip install -r requirements.txt
 python main.py
 ```
-
-## Katta loyiha
-
-Agentga shunday yozing: "menga shaxsiy moliya dasturining prototipini yasab ber".
-
-U `projects/<nom>/` ichida SQLite ilova yaratadi:
-
-```bash
-python main.py add-account Naqd
-python main.py add-tx Naqd -15000 oziq non
-python main.py report
-```
-
-Bu bank ilovasi emas. Pul o'tkazmaydi. Lokal daftar.
-
-Boshqa turlari: todo, notes, calculator, flask, script.
-
-Katta faylni `read_file` start/end bilan o'qiydi. Tuzatish `edit_file`. Tekshiruv `py_compile` va `run_file`.
-
-Versiya: 6.0
