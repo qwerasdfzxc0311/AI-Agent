@@ -29,6 +29,13 @@ class AndroidBuilderTests(unittest.TestCase):
             self.assertFalse(result["network_enabled"])
             self.assertEqual(result["artifacts"][0]["size_bytes"], 8)
 
+    def test_creates_android_project_blueprint(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            result = AndroidBuildRunner(tmp).create_project("sample-app")
+            self.assertTrue(result["ok"])
+            self.assertTrue(Path(tmp, "sample-app", "app", "build.gradle").is_file())
+            self.assertTrue(Path(tmp, "sample-app", "gradlew").is_file())
+
     def test_rejects_project_outside_workspace(self):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaises(Exception):
