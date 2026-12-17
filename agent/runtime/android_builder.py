@@ -44,7 +44,9 @@ class AndroidBuildRunner:
         args = [
             "docker", "run", "--rm",
             "--network=bridge" if network else "--network=none",
-            "--memory=4g", "--cpus=4", "--pids-limit=256",
+            "--memory=" + os.getenv("AGENT_ANDROID_MEMORY", "4g"),
+            "--cpus=" + os.getenv("AGENT_ANDROID_CPUS", "4"),
+            "--pids-limit=" + os.getenv("AGENT_ANDROID_PIDS", "256"),
             "--cap-drop=ALL", "--security-opt=no-new-privileges",
             "--read-only", "--tmpfs", "/tmp:rw,nosuid,nodev,size=2g",
             "--user", uid + ":" + gid,
