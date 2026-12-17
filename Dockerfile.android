@@ -12,9 +12,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && ln -s "/opt/gradle-8.9" /opt/gradle \
     && rm /tmp/gradle.zip \
     && mkdir -p /opt/android-sdk/cmdline-tools
-ARG ANDROID_CMDLINE_TOOLS_URL
+ARG ANDROID_CMDLINE_TOOLS_URL=https://dl.google.com/android/repository/commandlinetools-linux-15859902_latest.zip
 RUN test -n "$ANDROID_CMDLINE_TOOLS_URL" \
     && curl -fsSL "$ANDROID_CMDLINE_TOOLS_URL" -o /tmp/cmdline-tools.zip \
+    && echo "4e4c464f145a7512b57d088ac6c278c03c9eea610886b35a5e0804e74eedf583  /tmp/cmdline-tools.zip" | sha256sum -c - \
     && unzip -q /tmp/cmdline-tools.zip -d /tmp/android-tools \
     && mv /tmp/android-tools/cmdline-tools /opt/android-sdk/cmdline-tools/latest \
     && rm -rf /tmp/android-tools /tmp/cmdline-tools.zip \
