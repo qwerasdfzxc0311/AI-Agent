@@ -10,7 +10,7 @@ from .experience import ExperienceStore
 from .intent import parse_plan_json, planning_prompt
 from .providers import ChatModel
 from .state import TaskStore
-from .supervisor import TaskSupervisor
+from .supervisor import ExecutionPaused, TaskSupervisor
 
 
 class AgentEngine:
@@ -68,7 +68,9 @@ class AgentEngine:
             if not set(action["criteria"]) <= set(step.acceptance):
                 raise ValueError("Model selected acceptance criteria not declared for this step")
             result = self.gateway.execute(action["tool"], action["arguments"], approve=approve_action)
-            kind = "command" if action["tool"] == "sandbox.python" else "file"
+            if not result.ok and result.error and "Per-action owner approval required" in result.error:
+                raise ExecutionPaused("Owner approval is required for: " + action["tool"])
+            kind = "command" if action["tool"] in {"sandbox.python", "sandbox.command"} else "file"
             description = result.output if result.ok else (result.error or "Tool failed")
             return [Evidence(criterion, kind, description, result.ok, action["tool"])
                     for criterion in action["criteria"]]
