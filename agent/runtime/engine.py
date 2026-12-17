@@ -24,7 +24,8 @@ class AgentEngine:
         self.supervisor = TaskSupervisor(self.store, policy=gateway.policy)
 
     def run(self, user_request: str,
-            approve_plan: Callable[[object], bool] | None = None) -> dict:
+            approve_plan: Callable[[object], bool] | None = None,
+            approve_action: Callable[[object, dict], bool] | None = None) -> dict:
         if not isinstance(user_request, str) or not user_request.strip():
             raise ValueError("Task request is empty")
         catalog = self.gateway.describe()
@@ -60,7 +61,7 @@ class AgentEngine:
                 raise ValueError("criteria must be a string array")
             if not set(action["criteria"]) <= set(step.acceptance):
                 raise ValueError("Model selected acceptance criteria not declared for this step")
-            result = self.gateway.execute(action["tool"], action["arguments"])
+            result = self.gateway.execute(action["tool"], action["arguments"], approve=approve_action)
             kind = "command" if action["tool"] == "sandbox.python" else "file"
             description = result.output if result.ok else (result.error or "Tool failed")
             return [Evidence(criterion, kind, description, result.ok, action["tool"])
