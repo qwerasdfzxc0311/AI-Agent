@@ -80,7 +80,7 @@ class AgentEngine:
                 declared = next((item for item in catalog if item["name"] == action["tool"]), None)
                 risk = declared.get("risk") if declared else None
                 # One self-correction attempt is allowed only for non-network, non-destructive tools.
-                if attempt == 0 and risk in {"READ_ONLY", "WORKSPACE_READ", "WORKSPACE_WRITE"}:
+                if attempt == 0 and (risk is None or risk in {"READ_ONLY", "WORKSPACE_READ", "WORKSPACE_WRITE"}):
                     previous_error = result.error or "Tool failed"
                     continue
                 break
