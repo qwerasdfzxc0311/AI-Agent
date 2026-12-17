@@ -1,0 +1,38 @@
+name: Container image verification
+on:
+  push:
+    branches:
+      - "development/**"
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sandbox:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Python sandbox image
+        run: docker build -f Dockerfile.sandbox -t universal-agent-sandbox:ci .
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Playwright browser image
+        run: docker build -f Dockerfile.browser -t universal-agent-browser:ci .
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Android SDK and Gradle image
+        run: docker build -f Dockerfile.android -t universal-agent-android-builder:ci .
+      - name: Build sample debug APK
+        run: |
+          docker run --rm --network=bridge --memory=4g --cpus=2 --pids-limit=256 \
+            --cap-drop=ALL --security-opt=no-new-privileges \
+            --mount "type=bind,src=\${{ github.workspace }}/android/blueprints/minimal-app,dst=/workspace" \
+            -w /workspace universal-agent-android-builder:ci \
+            bash ./gradlew --no-daemon assembleDebug
+      - name: Verify APK artifact
+        run: test -s android/blueprints/minimal-app/app/build/outputs/apk/debug/app-debug.apk
