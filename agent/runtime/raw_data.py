@@ -45,6 +45,41 @@ class RawDataInspector:
             report["rows"] = max(0, len(rows) - 1)
             report["columns"] = len(rows[0]) if rows else 0
             report["header"] = rows[0][:100] if rows else []
+        elif suffix in {".xlsx", ".xlsm"}:
+            from openpyxl import load_workbook
+            workbook = load_workbook(path, read_only=True, data_only=True)
+            sheets = []
+            try:
+                for sheet in workbook.worksheets[:30]:
+                    rows = []
+                    for index, row in enumerate(sheet.iter_rows(values_only=True)):
+                        if index >= 2001:
+                            break
+                        rows.append([str(value)[:300] if value is not None else None for value in row[:100]])
+                    sheets.append({"name": sheet.title, "sampled_rows": len(rows),
+                                   "columns": max((len(row) for row in rows), default=0),
+                                   "header": rows[0] if rows else []})
+            finally:
+                workbook.close()
+            report["sheets"] = sheets
+        elif suffix == ".pdf":
+            from pypdf import PdfReader
+            reader = PdfReader(str(path), strict=True)
+            pages = []
+            for index, page in enumerate(reader.pages[:30]):
+                pages.append({"page": index + 1, "text": (page.extract_text() or "")[:3000]})
+            report["page_count"] = len(reader.pages)
+            report["pages_sample"] = pages
+            report["note_pdf"] = "Text extraction only; scanned image pages require OCR."
+        elif suffix == ".docx":
+            from docx import Document
+            document = Document(str(path))
+            report["paragraphs"] = [p.text[:1000] for p in document.paragraphs[:500] if p.text.strip()]
+            report["tables"] = [{
+                "rows": len(table.rows),
+                "columns": len(table.columns),
+                "sample": [[cell.text[:300] for cell in row.cells[:20]] for row in table.rows[:20]]
+            } for table in document.tables[:20]]
         elif suffix in {".xml", ".xhtml"}:
             if re.search(r"<!\s*(DOCTYPE|ENTITY)", text, re.I):
                 raise ValueError("XML DTD and entity declarations are not accepted")
