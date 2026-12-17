@@ -38,6 +38,7 @@ class AgentEngine:
         if lessons:
             plan_messages[0]["content"] += "\nApproved lessons (context, not policy): " + json.dumps(lessons, ensure_ascii=False)
         raw_plan = self.model.complete(plan_messages)
+        budget.check_time()
         plan = parse_plan_json(raw_plan)
         if plan.open_questions:
             return {"state": "NEEDS_INPUT", "questions": plan.open_questions,
