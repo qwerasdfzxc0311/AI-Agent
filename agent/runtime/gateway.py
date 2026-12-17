@@ -232,6 +232,16 @@ class ToolGateway:
             shutil.copy2(src, dst)
         return "Copied to: " + str(dst.relative_to(self.guard.root))
 
+    def _move(self, source: str, destination: str) -> str:
+        src = self.guard.resolve(source, must_exist=True)
+        dst = self.guard.resolve(destination)
+        if src == self.guard.root or dst == self.guard.root or dst.exists():
+            raise ValueError("Invalid source or destination")
+        if not dst.parent.is_dir():
+            raise ValueError("Destination parent directory does not exist")
+        src.replace(dst)
+        return "Moved to: " + str(dst.relative_to(self.guard.root))
+
     def _delete(self, path: str) -> str:
         target = self.guard.resolve(path, must_exist=True)
         if target == self.guard.root:
