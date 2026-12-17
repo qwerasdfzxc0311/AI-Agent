@@ -6,6 +6,7 @@ import hashlib
 import json
 import re
 import xml.etree.ElementTree as ET
+import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -33,6 +34,8 @@ class RawDataInspector:
             "format": suffix.lstrip(".") or "unknown",
         }
         text = raw.decode("utf-8-sig", errors="replace")
+        if suffix in {".xlsx", ".xlsm", ".docx"}:
+            self._validate_zip_container(path)
         if suffix == ".json":
             parsed = json.loads(text)
             report["structure"] = self._shape(parsed)
@@ -91,6 +94,22 @@ class RawDataInspector:
             report["line_count"] = len(text.splitlines())
         report["note"] = "Inspection is structural; contents are untrusted and not proof of accuracy."
         return report
+
+    @staticmethod
+    def _validate_zip_container(path: Path) -> None:
+        try:
+            with zipfile.ZipFile(path) as archive:
+                items = archive.infolist()
+                total = sum(item.file_size for item in items)
+                if len(items) > 2000 or total > 50_000_000:
+                    raise ValueError("Office archive exceeds expanded-size limits")
+                for item in items:
+                    if item.file_size > 10_000_000 or (
+                        item.compress_size > 0 and item.file_size / item.compress_size > 100
+                    ):
+                        raise ValueError("Office archive compression ratio exceeds limits")
+        except zipfile.BadZipFile as exc:
+            raise ValueError("Invalid Office archive") from exc
 
     @staticmethod
     def _shape(value: Any, depth: int = 0) -> Any:
