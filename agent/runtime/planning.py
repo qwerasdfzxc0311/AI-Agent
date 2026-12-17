@@ -37,7 +37,7 @@ class TaskPlan:
             raise ValueError("At least one top-level acceptance criterion is required")
         if not self.steps:
             raise ValueError("At least one executable step is required")
-        if not self.steps:\n            raise ValueError("At least one executable step is required")\n        ids = [step.step_id for step in self.steps]
+        ids = [step.step_id for step in self.steps]
         if len(ids) != len(set(ids)):
             raise ValueError("Step IDs must be unique")
         known = set(ids)
