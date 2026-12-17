@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Callable
 
 from .evaluation import Evidence
+from .budgets import TaskBudget
 from .experience import ExperienceStore
 from .intent import parse_plan_json, planning_prompt
 from .providers import ChatModel
@@ -30,6 +31,7 @@ class AgentEngine:
             approve_action: Callable[[object, dict], bool] | None = None) -> dict:
         if not isinstance(user_request, str) or not user_request.strip():
             raise ValueError("Task request is empty")
+        budget = TaskBudget()
         catalog = self.gateway.describe()
         plan_messages = planning_prompt(user_request, catalog)
         lessons = self.experience.search_approved(user_request)
@@ -46,6 +48,7 @@ class AgentEngine:
             action = None
             result = None
             for attempt in range(2):
+                budget.check_time()
                 messages = [
                     {"role": "system", "content":
                      "Return only strict JSON with keys tool, arguments, criteria. Select exactly one "
@@ -81,16 +84,18 @@ class AgentEngine:
                 risk = declared.get("risk") if declared else None
                 # One self-correction attempt is allowed only for non-network, non-destructive tools.
                 if attempt == 0 and (risk is None or risk in {"READ_ONLY", "WORKSPACE_READ", "WORKSPACE_WRITE"}):
+                    budget.consume_retry()
                     previous_error = result.error or "Tool failed"
                     continue
                 break
             kind = "command" if action["tool"] in {"sandbox.python", "sandbox.command"} else "file"
             description = result.output if result.ok else (result.error or "Tool failed")
+            budget.consume_output(description)
             return [Evidence(criterion, kind, description, result.ok, action["tool"])
                     for criterion in action["criteria"]]
 
         result = self.supervisor.run(
-            plan, execute_step,
+            plan, execute_step, budget=budget,
             authorize=approve_plan or (lambda proposed: True),
         )
         try:
