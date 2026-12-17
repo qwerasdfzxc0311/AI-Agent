@@ -37,6 +37,26 @@ class GatewayTests(unittest.TestCase):
             approved = gateway.execute("publish", {}, approve=lambda spec, args: True)
             self.assertTrue(approved.ok)
 
+    def test_workspace_search_and_copy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            gateway = ToolGateway.owner_profile(tmp)
+            gateway.execute("workspace.write", {"path": "src/a.txt", "content": "find this phrase"})
+            found = gateway.execute("workspace.search", {"path": ".", "query": "phrase"})
+            self.assertTrue(found.ok)
+            copied = gateway.execute("workspace.copy", {"source": "src/a.txt", "destination": "copy/a.txt"})
+            self.assertTrue(copied.ok)
+            self.assertEqual((Path(tmp) / "copy/a.txt").read_text(), "find this phrase")
+
+    def test_delete_requires_owner_approval(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            gateway = ToolGateway.owner_profile(tmp)
+            gateway.execute("workspace.write", {"path": "remove.txt", "content": "x"})
+            denied = gateway.execute("workspace.delete", {"path": "remove.txt"})
+            self.assertFalse(denied.ok)
+            approved = gateway.execute("workspace.delete", {"path": "remove.txt"},
+                                       approve=lambda spec, args: True)
+            self.assertTrue(approved.ok)
+
     def test_sandbox_command_blocks_shell_and_git_commit(self):
         with tempfile.TemporaryDirectory() as tmp:
             gateway = ToolGateway.owner_profile(tmp)
