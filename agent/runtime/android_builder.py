@@ -48,7 +48,7 @@ class AndroidBuildRunner:
             "--cpus=" + os.getenv("AGENT_ANDROID_CPUS", "4"),
             "--pids-limit=" + os.getenv("AGENT_ANDROID_PIDS", "256"),
             "--cap-drop=ALL", "--security-opt=no-new-privileges",
-            "--tmpfs", "/tmp:rw,nosuid,nodev,size=3g", "--tmpfs", "/home/builder:rw,nosuid,nodev,size=256m",
+            "--tmpfs", "/tmp:rw,nosuid,nodev,size=3g",
             "--user", uid + ":" + gid,
             "-e", "HOME=/tmp/home", "-e", "GRADLE_USER_HOME=/tmp/gradle",
             "--mount", f"type=bind,src={project},dst=/workspace",
