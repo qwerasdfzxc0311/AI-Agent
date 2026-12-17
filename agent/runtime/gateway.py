@@ -1,13 +1,12 @@
 """Policy-gated tool gateway. Model output is data, never executable code."""
 from __future__ import annotations
 
-import ast
 import json
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
-from .policy import PolicyDenied, PolicyEngine, Risk, ToolPolicy, WorkspaceGuard
+from .policy import PolicyEngine, Risk, ToolPolicy, WorkspaceGuard
 from .sandbox import SandboxRunner
 
 
@@ -138,6 +137,6 @@ class ToolGateway:
         if timeout < 1 or timeout > 600:
             raise ValueError("Timeout must be 1..600 seconds")
         # Code is sent to Docker as stdin; never executed on the host.
-        result = self.sandbox.run(["python", "-c", code], timeout=timeout)
+        result = self.sandbox.run(["-c", code], timeout=timeout)
         return json.dumps({"exit_code": result.exit_code, "stdout": result.stdout,
                            "stderr": result.stderr}, ensure_ascii=False)
