@@ -22,7 +22,7 @@ Initial runtime components:
 - Evidence-based acceptance evaluation.
 - Per-task step, retry, output and wall-clock budgets.
 - Docker sandbox adapter that fails closed instead of falling back to host execution.
-- Artifact inventory with SHA-256 checksums.
+- Artifact inventory with SHA-256 checksums.\n- Passive public-web retrieval and domain/DNS/TLS metadata inspection with private-network target rejection.\n- Workspace-confined JSON, CSV, XML and text inspection with size limits and SHA-256 provenance.
 - Declarative reusable skill registry.
 - Configurable OpenAI-compatible model adapter; Ollama remains the default.
 - Python and Android build container definitions.
