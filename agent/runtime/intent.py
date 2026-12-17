@@ -42,13 +42,16 @@ def parse_plan_json(raw: str) -> TaskPlan:
             if key in item and (not isinstance(item[key], list) or
                                 not all(isinstance(x, str) for x in item[key])):
                 raise InvalidModelPlan("Step " + key + " must be a string array")
+        risk = item.get("risk", "WORKSPACE_READ")
+        if risk not in {"READ_ONLY", "WORKSPACE_READ", "WORKSPACE_WRITE", "NETWORK_OR_GIT", "HIGH_IMPACT"}:
+            raise InvalidModelPlan("Unknown step risk: " + str(risk))
         steps.append(PlanStep(
             step_id=item["step_id"], title=item["title"],
             description=item["description"],
             depends_on=tuple(item.get("depends_on", [])),
             acceptance=tuple(item.get("acceptance", [])),
             tool_hints=tuple(item.get("tool_hints", [])),
-            risk=item.get("risk", "WORKSPACE_READ"),
+            risk=risk,
         ))
     for key in ("acceptance_criteria", "assumptions", "open_questions"):
         value = data.get(key, [])
