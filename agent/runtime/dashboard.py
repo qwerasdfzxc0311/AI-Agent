@@ -1,6 +1,6 @@
 """Loopback-only dashboard and asynchronous task/approval broker."""
 from __future__ import annotations
-import json, secrets, threading, time
+import json, secrets, threading, time, os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 from urllib.parse import urlparse
@@ -113,7 +113,7 @@ def create_server(engine, host="127.0.0.1", port=8765):
     if host not in {"127.0.0.1", "localhost", "::1"}:
         raise ValueError("Dashboard is loopback-only; remote binding is disabled")
     token = secrets.token_urlsafe(32)
-    manager = TaskManager(engine)
+    manager = TaskManager(engine, approval_ttl=int(os.getenv("AGENT_APPROVAL_TTL_SECONDS", "300")))
     class Handler(BaseHTTPRequestHandler):
         server_version = "UniversalAgentDashboard/1"
         def log_message(self, fmt, *args): return
