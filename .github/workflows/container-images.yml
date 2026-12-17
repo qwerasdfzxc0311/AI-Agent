@@ -38,8 +38,8 @@ jobs:
         run: |
           docker run --rm --network=bridge --memory=4g --cpus=2 --pids-limit=256 \
             --cap-drop=ALL --security-opt=no-new-privileges \
-            --tmpfs /tmp:rw,nosuid,nodev,size=3g --tmpfs /home/builder:rw,nosuid,nodev,size=256m \
-            --user "$(id -u):$(id -g)" -e HOME=/home/builder -e GRADLE_USER_HOME=/tmp/gradle \
+            --tmpfs /tmp:rw,nosuid,nodev,size=3g \
+            --user "$(id -u):$(id -g)" -e HOME=/tmp/home -e GRADLE_USER_HOME=/tmp/gradle \
             --mount "type=bind,src=${{ github.workspace }}/android/blueprints/minimal-app,dst=/workspace" \
             -w /workspace universal-agent-android-builder:ci \
             bash ./gradlew --no-daemon assembleDebug
