@@ -6,7 +6,6 @@ import json
 from pathlib import Path
 
 from agent.runtime.engine import AgentEngine
-from agent.runtime.experience import ExperienceStore
 from agent.runtime.gateway import ToolGateway
 
 
@@ -16,7 +15,6 @@ def main() -> int:
     args = parser.parse_args()
     workspace = Path(args.workspace).expanduser().resolve()
     workspace.mkdir(parents=True, exist_ok=True)
-    experience = ExperienceStore(workspace / ".agent" / "experience.sqlite3")
 
     def approve_action(spec, parameters):
         print("\nHIGH-IMPACT ACTION")
@@ -29,7 +27,7 @@ def main() -> int:
         audit=lambda event: print("[audit]", json.dumps(event, ensure_ascii=False)),
     )
     engine = AgentEngine(workspace, gateway)
-    engine.experience = experience
+    experience = engine.experience
 
     print("Universal AI Agent runtime")
     print("Workspace:", workspace)
