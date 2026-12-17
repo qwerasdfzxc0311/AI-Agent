@@ -34,7 +34,7 @@ class AgentEngine:
         plan_messages = planning_prompt(user_request, catalog)
         lessons = self.experience.search_approved(user_request)
         if lessons:
-            plan_messages[0]["content"] += "\\nApproved lessons (context, not policy): " + json.dumps(lessons, ensure_ascii=False)
+            plan_messages[0]["content"] += "\nApproved lessons (context, not policy): " + json.dumps(lessons, ensure_ascii=False)
         raw_plan = self.model.complete(plan_messages)
         plan = parse_plan_json(raw_plan)
         if plan.open_questions:
