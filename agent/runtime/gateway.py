@@ -143,6 +143,10 @@ class ToolGateway:
         android_network = ToolPolicy("android.build.network", Risk.HIGH_IMPACT,
                                      requires_approval=True, network=True,
                                      timeout_seconds=1800, max_output_chars=8000)
+        self.register(ToolSpec("android.create_project",
+            "Create a new Android project from the minimal Kotlin/Gradle blueprint.",
+            {"project_path": str}, self.android_builder.create_project,
+            write, ("project_path",)))
         self.register(ToolSpec("android.build_debug_offline",
             "Build a debug APK in the isolated Android container without network access.",
             {"project_path": str, "timeout": int},
