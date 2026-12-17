@@ -34,6 +34,27 @@ class FakeModel:
         })
 
 
+class FakeRetryModel:
+    def __init__(self):
+        self.calls = 0
+    def complete(self, messages):
+        self.calls += 1
+        if self.calls == 1:
+            return json.dumps({
+                "goal": "Create a note", "acceptance_criteria": ["file written"],
+                "steps": [{"step_id": "write", "title": "Write note",
+                           "description": "Write a small text file",
+                           "acceptance": ["file written"], "tool_hints": ["workspace.write"],
+                           "risk": "WORKSPACE_WRITE"}]
+            })
+        if self.calls == 2:
+            return json.dumps({"tool": "not.registered", "arguments": {},
+                               "criteria": ["file written"]})
+        return json.dumps({"tool": "workspace.write",
+                           "arguments": {"path": "retry.txt", "content": "recovered"},
+                           "criteria": ["file written"]})
+
+
 class RuntimeIntegrationTests(unittest.TestCase):
     def test_engine_plans_executes_and_evaluates_through_gateway(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -42,6 +63,13 @@ class RuntimeIntegrationTests(unittest.TestCase):
             result = engine.run("Create result.txt containing completed")
             self.assertEqual(result["state"], "COMPLETE")
             self.assertEqual((Path(tmp) / "result.txt").read_text(), "completed")
+
+    def test_engine_repairs_one_safe_tool_selection_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            engine = AgentEngine(tmp, ToolGateway.owner_profile(tmp), model=FakeRetryModel())
+            result = engine.run("Create retry.txt containing recovered")
+            self.assertEqual(result["state"], "COMPLETE")
+            self.assertEqual((Path(tmp) / "retry.txt").read_text(), "recovered")
 
     def test_raw_json_inspection(self):
         with tempfile.TemporaryDirectory() as tmp:
