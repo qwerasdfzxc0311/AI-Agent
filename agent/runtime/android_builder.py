@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -14,6 +15,18 @@ class AndroidBuildRunner:
                  image: str = "universal-agent-android-builder:latest"):
         self.guard = WorkspaceGuard(workspace)
         self.image = image
+
+    def create_project(self, project_path: str) -> dict:
+        destination = self.guard.resolve(project_path)
+        if destination.exists():
+            raise FileExistsError("Android project destination already exists")
+        template = Path(__file__).resolve().parents[2] / "android" / "blueprints" / "minimal-app"
+        if not template.is_dir():
+            raise RuntimeError("Android project blueprint is missing from the repository")
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(template, destination)
+        return {"ok": True, "project_path": str(destination.relative_to(self.guard.root)),
+                "build_tool": "Gradle 8.9", "compile_sdk": 35}
 
     def build_debug(self, project_path: str, *, network: bool = False,
                     timeout: int = 1800) -> dict:
@@ -38,7 +51,7 @@ class AndroidBuildRunner:
             "-e", "HOME=/tmp/home", "-e", "GRADLE_USER_HOME=/tmp/gradle",
             "--mount", f"type=bind,src={project},dst=/workspace",
             "-w", "/workspace", self.image,
-            "./gradlew", "--no-daemon", "assembleDebug",
+            "bash", "./gradlew", "--no-daemon", "assembleDebug",
         ]
         completed = subprocess.run(args, capture_output=True, text=True,
                                    timeout=timeout, check=False)
