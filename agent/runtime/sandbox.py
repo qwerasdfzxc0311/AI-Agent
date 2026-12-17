@@ -1,6 +1,7 @@
 """Docker sandbox adapter. Fails closed when Docker is unavailable."""
 from __future__ import annotations
 import subprocess
+import os
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Sequence
@@ -32,8 +33,11 @@ class SandboxRunner:
             raise PermissionError("Network-enabled sandbox requires a separately approved adapter")
         if not self._docker_available():
             raise SandboxUnavailable("Docker unavailable; refusing host execution")
+        uid = str(os.getuid()) if hasattr(os, "getuid") else "10001"
+        gid = str(os.getgid()) if hasattr(os, "getgid") else "10001"
         args = [
             "docker", "run", "--rm", "--init", "--network=none", "--read-only",
+            "--user", uid + ":" + gid,
             "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit", str(self.pids_limit),
             "--memory", self.memory, "--cpus", self.cpus,
             "--tmpfs", "/tmp:rw,noexec,nosuid,size=256m",
