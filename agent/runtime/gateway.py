@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import os
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Mapping
@@ -40,7 +41,7 @@ class ToolGateway:
 
     def __init__(self, workspace: str | Path, policy: PolicyEngine | None = None,
                  sandbox: SandboxRunner | None = None, audit: Callable[[dict], None] | None = None,
-                 max_output_chars: int = 12000,
+                 max_output_chars: int | None = None,
                  approval_callback: Callable[[ToolSpec, Mapping[str, Any]], bool] | None = None):
         self.guard = WorkspaceGuard(workspace)
         self.policy = policy or PolicyEngine(granted_risk=Risk.WORKSPACE_READ)
@@ -48,7 +49,7 @@ class ToolGateway:
         self.android_builder = AndroidBuildRunner(self.guard.root)
         self.browser = BrowserRunner(self.guard.root)
         self.audit = audit or (lambda event: None)
-        self.max_output_chars = max(256, int(max_output_chars))
+        self.max_output_chars = max(256, int(max_output_chars if max_output_chars is not None else os.getenv("AGENT_TOOL_OUTPUT_CHARS", "40000")))
         self.approval_callback = approval_callback
         self._tools: dict[str, ToolSpec] = {}
         self._register_builtins()
