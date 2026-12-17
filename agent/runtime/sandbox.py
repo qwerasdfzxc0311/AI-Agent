@@ -17,7 +17,7 @@ class SandboxUnavailable(RuntimeError):
     pass
 
 class SandboxRunner:
-    def __init__(self, workspace: str | Path, image: str = "finzanjir-agent-sandbox:py311",
+    def __init__(self, workspace: str | Path, image: str = "universal-agent-sandbox:py311",
                  memory: str = "2g", cpus: str = "2", pids_limit: int = 128):
         self.guard = WorkspaceGuard(workspace)
         self.image, self.memory, self.cpus = image, memory, cpus
