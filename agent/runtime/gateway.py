@@ -196,10 +196,26 @@ class ToolGateway:
                 for p in sorted(target.iterdir(), key=lambda p: p.name)[:500]]
 
     def _command(self, argv: list, timeout: int) -> str:
-        if not argv or not all(isinstance(item, str) for item in argv):
-            raise ValueError("argv must be a non-empty string array")
+        if not argv or len(argv) > 100 or not all(
+                isinstance(item, str) and len(item) <= 4000 for item in argv):
+            raise ValueError("argv must be a bounded non-empty string array")
         if timeout < 1 or timeout > 1800:
             raise ValueError("Command timeout must be 1..1800 seconds")
+        executable = Path(argv[0]).name.lower()
+        if executable in {"sh", "bash", "zsh", "cmd", "powershell", "pwsh"}:
+            raise PermissionError("Shell interpreters are not exposed through this command tool")
+        blocked = {"curl", "wget", "nc", "ncat", "netcat", "ssh", "scp",
+                   "sudo", "su", "docker", "podman", "systemctl", "shutdown",
+                   "reboot", "mkfs", "dd", "mount", "umount"}
+        if executable in blocked:
+            raise PermissionError("Command is outside the approved sandbox command set")
+        if executable == "git" and len(argv) > 1 and argv[1] in {
+                "commit", "push", "reset", "clean", "rebase", "merge", "tag", "config"}:
+            raise PermissionError("Git mutation requires a separate approved adapter")
+        if executable in {"pip", "pip3"} or (
+                executable in {"npm", "yarn", "pnpm"} and
+                len(argv) > 1 and argv[1] in {"install", "add", "update"}):
+            raise PermissionError("Package installation requires a separately approved adapter")
         result = self.sandbox.run(argv, timeout=timeout)
         return json.dumps({"exit_code": result.exit_code, "stdout": result.stdout,
                            "stderr": result.stderr}, ensure_ascii=False)
