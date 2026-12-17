@@ -20,7 +20,7 @@ RUN test -n "$ANDROID_CMDLINE_TOOLS_URL" \
     && mv /tmp/android-tools/cmdline-tools /opt/android-sdk/cmdline-tools/latest \
     && rm -rf /tmp/android-tools /tmp/cmdline-tools.zip \
     && yes | sdkmanager --licenses >/dev/null \
-    && sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" \
+    && sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "build-tools;34.0.0" \
     && useradd --create-home --uid 10001 builder \
     && mkdir -p /workspace /home/builder/.gradle \
     && chown -R builder:builder /workspace /home/builder
