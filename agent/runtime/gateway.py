@@ -36,12 +36,14 @@ class ToolGateway:
 
     def __init__(self, workspace: str | Path, policy: PolicyEngine | None = None,
                  sandbox: SandboxRunner | None = None, audit: Callable[[dict], None] | None = None,
-                 max_output_chars: int = 12000):
+                 max_output_chars: int = 12000,
+                 approval_callback: Callable[[ToolSpec, Mapping[str, Any]], bool] | None = None):
         self.guard = WorkspaceGuard(workspace)
         self.policy = policy or PolicyEngine(granted_risk=Risk.WORKSPACE_READ)
         self.sandbox = sandbox or SandboxRunner(self.guard.root)
         self.audit = audit or (lambda event: None)
         self.max_output_chars = max(256, int(max_output_chars))
+        self.approval_callback = approval_callback
         self._tools: dict[str, ToolSpec] = {}
         self._register_builtins()
 
@@ -68,7 +70,8 @@ class ToolGateway:
                  "network": s.policy.network}
                 for s in self._tools.values()]
 
-    def execute(self, name: str, arguments: Mapping[str, Any]) -> ToolResult:
+    def execute(self, name: str, arguments: Mapping[str, Any],
+                approve: Callable[[ToolSpec, Mapping[str, Any]], bool] | None = None) -> ToolResult:
         spec = self._tools.get(name)
         if spec is None:
             return ToolResult(False, name, "", "Unknown tool")
@@ -88,7 +91,21 @@ class ToolGateway:
                 if not isinstance(value, expected):
                     raise ValueError(key + " must be " + expected.__name__)
                 clean[key] = value
-            self.policy.authorize(spec.policy)
+            needs_approval = spec.policy.requires_approval or spec.policy.risk >= Risk.HIGH_IMPACT
+            if needs_approval and spec.policy.name not in self.policy.approved_tools:
+                approval = approve or self.approval_callback
+                if approval is None or not approval(spec, clean):
+                    raise PermissionError("Per-action owner approval required")
+                # Approval bypasses only the approval flag; risk and network grants remain enforced.
+                checked_policy = ToolPolicy(
+                    name=spec.policy.name, risk=spec.policy.risk,
+                    requires_approval=False, network=spec.policy.network,
+                    timeout_seconds=spec.policy.timeout_seconds,
+                    max_output_chars=spec.policy.max_output_chars,
+                )
+                self.policy.authorize(checked_policy)
+            else:
+                self.policy.authorize(spec.policy)
             output = spec.handler(**clean)
             rendered = output if isinstance(output, str) else json.dumps(
                 output, ensure_ascii=False, default=str)
