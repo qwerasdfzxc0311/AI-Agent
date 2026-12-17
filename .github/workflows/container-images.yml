@@ -39,8 +39,14 @@ jobs:
             --cap-drop=ALL --security-opt=no-new-privileges --read-only \
             --tmpfs /tmp:rw,nosuid,nodev,size=2g --user "$(id -u):$(id -g)" \
             -e HOME=/tmp/home -e GRADLE_USER_HOME=/tmp/gradle \
-            --mount "type=bind,src=\${{ github.workspace }}/android/blueprints/minimal-app,dst=/workspace" \
+            --mount "type=bind,src=${{ github.workspace }}/android/blueprints/minimal-app,dst=/workspace" \
             -w /workspace universal-agent-android-builder:ci \
             bash ./gradlew --no-daemon assembleDebug
       - name: Verify APK artifact
         run: test -s android/blueprints/minimal-app/app/build/outputs/apk/debug/app-debug.apk
+      - name: Upload sample debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: universal-agent-sample-debug-apk
+          path: android/blueprints/minimal-app/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 7
