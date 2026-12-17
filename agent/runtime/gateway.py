@@ -1,0 +1,143 @@
+"""Policy-gated tool gateway. Model output is data, never executable code."""
+from __future__ import annotations
+
+import ast
+import json
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Callable, Mapping
+
+from .policy import PolicyDenied, PolicyEngine, Risk, ToolPolicy, WorkspaceGuard
+from .sandbox import SandboxRunner
+
+
+@dataclass(frozen=True)
+class ToolSpec:
+    name: str
+    description: str
+    parameters: Mapping[str, type]
+    handler: Callable[..., Any]
+    policy: ToolPolicy
+    required: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class ToolResult:
+    ok: bool
+    tool: str
+    output: str
+    error: str | None = None
+
+
+class ToolGateway:
+    """Single allow-listed entry point for tools and workspace operations."""
+
+    def __init__(self, workspace: str | Path, policy: PolicyEngine | None = None,
+                 sandbox: SandboxRunner | None = None, audit: Callable[[dict], None] | None = None,
+                 max_output_chars: int = 12000):
+        self.guard = WorkspaceGuard(workspace)
+        self.policy = policy or PolicyEngine(granted_risk=Risk.WORKSPACE_READ)
+        self.sandbox = sandbox or SandboxRunner(self.guard.root)
+        self.audit = audit or (lambda event: None)
+        self.max_output_chars = max(256, int(max_output_chars))
+        self._tools: dict[str, ToolSpec] = {}
+        self._register_builtins()
+
+    @classmethod
+    def owner_profile(cls, workspace: str | Path, *, approved_tools: tuple[str, ...] = (),
+                      audit: Callable[[dict], None] | None = None) -> "ToolGateway":
+        """Owner profile removes subscription-style limits, not safety boundaries."""
+        policy = PolicyEngine(granted_risk=Risk.HIGH_IMPACT,
+                              approved_tools=approved_tools, network_enabled=True)
+        return cls(workspace, policy=policy, audit=audit)
+
+    def register(self, spec: ToolSpec) -> None:
+        if not spec.name or spec.name in self._tools:
+            raise ValueError("Tool name must be non-empty and unique")
+        if not callable(spec.handler):
+            raise TypeError("Tool handler must be callable")
+        self._tools[spec.name] = spec
+
+    def describe(self) -> list[dict[str, Any]]:
+        return [{"name": s.name, "description": s.description,
+                 "parameters": {k: v.__name__ for k, v in s.parameters.items()},
+                 "required": list(s.required), "risk": s.policy.risk.name,
+                 "requires_approval": s.policy.requires_approval,
+                 "network": s.policy.network}
+                for s in self._tools.values()]
+
+    def execute(self, name: str, arguments: Mapping[str, Any]) -> ToolResult:
+        spec = self._tools.get(name)
+        if spec is None:
+            return ToolResult(False, name, "", "Unknown tool")
+        try:
+            if not isinstance(arguments, Mapping):
+                raise ValueError("Arguments must be a JSON object")
+            unknown = set(arguments) - set(spec.parameters)
+            missing = set(spec.required) - set(arguments)
+            if unknown or missing:
+                raise ValueError("Invalid arguments; unknown=" + repr(sorted(unknown)) +
+                                 ", missing=" + repr(sorted(missing)))
+            clean = {}
+            for key, value in arguments.items():
+                expected = spec.parameters[key]
+                if expected is int and isinstance(value, bool):
+                    raise ValueError(key + " must be int")
+                if not isinstance(value, expected):
+                    raise ValueError(key + " must be " + expected.__name__)
+                clean[key] = value
+            self.policy.authorize(spec.policy)
+            output = spec.handler(**clean)
+            rendered = output if isinstance(output, str) else json.dumps(
+                output, ensure_ascii=False, default=str)
+            rendered = rendered[:self.max_output_chars]
+            self.audit({"event": "TOOL_EXECUTED", "tool": name, "ok": True,
+                        "risk": spec.policy.risk.name, "output_chars": len(rendered)})
+            return ToolResult(True, name, rendered)
+        except Exception as exc:
+            self.audit({"event": "TOOL_DENIED_OR_FAILED", "tool": name,
+                        "error_type": type(exc).__name__})
+            return ToolResult(False, name, "", type(exc).__name__ + ": " + str(exc)[:500])
+
+    def _register_builtins(self) -> None:
+        read = ToolPolicy("workspace.read", Risk.WORKSPACE_READ)
+        write = ToolPolicy("workspace.write", Risk.WORKSPACE_WRITE)
+        sandbox = ToolPolicy("sandbox.python", Risk.WORKSPACE_WRITE)
+
+        self.register(ToolSpec("workspace.read", "Read a UTF-8 text file in the workspace.",
+            {"path": str}, self._read, read, ("path",)))
+        self.register(ToolSpec("workspace.write", "Create or replace a UTF-8 text file in the workspace.",
+            {"path": str, "content": str}, self._write, write, ("path", "content")))
+        self.register(ToolSpec("workspace.list", "List entries in a workspace directory.",
+            {"path": str}, self._list, read, ("path",)))
+        self.register(ToolSpec("sandbox.python", "Run Python in the isolated Docker sandbox.",
+            {"code": str, "timeout": int}, self._python, sandbox, ("code", "timeout")))
+
+    def _read(self, path: str) -> str:
+        target = self.guard.resolve(path, must_exist=True)
+        if not target.is_file() or target.stat().st_size > 2_000_000:
+            raise ValueError("Expected a file no larger than 2 MB")
+        return target.read_text(encoding="utf-8")[:self.max_output_chars]
+
+    def _write(self, path: str, content: str) -> str:
+        target = self.guard.resolve(path)
+        if len(content.encode("utf-8")) > 2_000_000:
+            raise ValueError("File content exceeds 2 MB")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content, encoding="utf-8")
+        return "Written: " + str(target.relative_to(self.guard.root))
+
+    def _list(self, path: str) -> list[dict[str, str]]:
+        target = self.guard.resolve(path, must_exist=True)
+        if not target.is_dir():
+            raise ValueError("Path is not a directory")
+        return [{"name": p.name, "kind": "directory" if p.is_dir() else "file"}
+                for p in sorted(target.iterdir(), key=lambda p: p.name)[:500]]
+
+    def _python(self, code: str, timeout: int) -> str:
+        if timeout < 1 or timeout > 600:
+            raise ValueError("Timeout must be 1..600 seconds")
+        # Code is sent to Docker as stdin; never executed on the host.
+        result = self.sandbox.run(["python", "-c", code], timeout=timeout)
+        return json.dumps({"exit_code": result.exit_code, "stdout": result.stdout,
+                           "stderr": result.stderr}, ensure_ascii=False)
