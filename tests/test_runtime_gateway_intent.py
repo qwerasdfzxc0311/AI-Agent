@@ -1,0 +1,50 @@
+import tempfile
+import unittest
+
+from agent.runtime.gateway import ToolGateway, ToolSpec
+from agent.runtime.policy import PolicyDenied, PolicyEngine, Risk, ToolPolicy
+from agent.runtime.intent import InvalidModelPlan, parse_plan_json
+
+
+class GatewayTests(unittest.TestCase):
+    def test_workspace_write_and_read(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            gateway = ToolGateway(tmp, policy=PolicyEngine(granted_risk=Risk.WORKSPACE_WRITE))
+            written = gateway.execute("workspace.write", {"path": "notes/a.txt", "content": "hello"})
+            self.assertTrue(written.ok)
+            read = gateway.execute("workspace.read", {"path": "notes/a.txt"})
+            self.assertEqual(read.output, "hello")
+
+    def test_rejects_path_escape(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            gateway = ToolGateway(tmp, policy=PolicyEngine(granted_risk=Risk.WORKSPACE_WRITE))
+            result = gateway.execute("workspace.write", {"path": "../outside", "content": "x"})
+            self.assertFalse(result.ok)
+
+    def test_unknown_tool_and_unknown_argument(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            gateway = ToolGateway(tmp)
+            self.assertFalse(gateway.execute("host.shell", {}).ok)
+            self.assertFalse(gateway.execute("workspace.read", {"path": "x", "extra": 1}).ok)
+
+    def test_custom_tool_requires_policy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            gateway = ToolGateway(tmp)
+            gateway.register(ToolSpec("publish", "publish", {}, lambda: "ok",
+                ToolPolicy("publish", Risk.HIGH_IMPACT, requires_approval=True)))
+            self.assertFalse(gateway.execute("publish", {}).ok)
+
+
+class IntentTests(unittest.TestCase):
+    def test_valid_plan(self):
+        raw = '{"goal":"g","acceptance_criteria":["done"],"steps":[{"step_id":"s1","title":"Do","description":"Do it"}]}'
+        self.assertEqual(parse_plan_json(raw).goal, "g")
+
+    def test_empty_steps_rejected(self):
+        raw = '{"goal":"g","acceptance_criteria":["done"],"steps":[]}'
+        with self.assertRaises(InvalidModelPlan):
+            parse_plan_json(raw)
+
+
+if __name__ == "__main__":
+    unittest.main()
