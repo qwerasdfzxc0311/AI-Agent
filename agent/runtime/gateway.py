@@ -145,7 +145,7 @@ class ToolGateway:
         self.register(ToolSpec("workspace.delete", "Delete a workspace file or directory; requires owner approval.",
             {"path": str}, self._delete, destructive, ("path",)))
         self.register(ToolSpec("workspace.move", "Move or rename a workspace path; requires owner approval.",
-            {"source": str, "destination": str}, destructive, ("source", "destination")))
+            {"source": str, "destination": str}, self._move, destructive, ("source", "destination")))
         self.register(ToolSpec("sandbox.python", "Run Python in the isolated Docker sandbox.",
             {"code": str, "timeout": int}, self._python, sandbox, ("code", "timeout")))
         self.register(ToolSpec("sandbox.command", "Run an argv command in the network-disabled Docker sandbox.",
