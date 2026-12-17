@@ -14,7 +14,7 @@ from html.parser import HTMLParser
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.parse import urljoin, urlsplit
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 
 class UnsafeTarget(ValueError):
@@ -120,8 +120,13 @@ def fetch_public_page(url: str, *, timeout: float = 10.0, max_bytes: int = 1_000
     """Fetch one public text page; redirects are reported, never followed."""
     scheme, host, _ = validate_public_url(url)
     request = Request(url, headers={"User-Agent": "UniversalAgentResearch/1.0"})
+    class _NoRedirect(HTTPRedirectHandler):
+        def redirect_request(self, req, fp, code, msg, headers, newurl):
+            return None
+
     try:
-        with urlopen(request, timeout=timeout) as response:
+        opener = build_opener(_NoRedirect())
+        with opener.open(request, timeout=timeout) as response:
             final_url = response.geturl()
             _, final_host, _ = validate_public_url(final_url)
             if final_host != host:
