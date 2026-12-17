@@ -11,6 +11,7 @@ from .sandbox import SandboxRunner
 from .android_builder import AndroidBuildRunner
 from .raw_data import RawDataInspector
 from .ioc import IOCExtractor
+from .experience import ExperienceStore
 from .web_intel import fetch_public_page, inspect_domain, search_public_web
 
 
@@ -156,6 +157,7 @@ class ToolGateway:
                              timeout_seconds=15, max_output_chars=20000)
         inspector = RawDataInspector(self.guard)
         ioc = IOCExtractor()
+        experience = ExperienceStore(self.guard.root / ".agent" / "experience.sqlite3")
         self.register(ToolSpec("web.search", "Search public web indexes for research leads.",
             {"query": str, "max_results": int}, search_public_web, network, ("query",)))
         self.register(ToolSpec("web.domain_inspect", "Inspect public DNS and TLS metadata.",
@@ -166,6 +168,11 @@ class ToolGateway:
             {"path": str}, inspector.inspect, read, ("path",)))
         self.register(ToolSpec("security.extract_ioc", "Extract public indicators from supplied threat text.",
             {"text": str}, ioc.extract, read, ("text",)))
+        self.register(ToolSpec("experience.propose_lesson",
+            "Save a candidate lesson; it is not used until owner approval.",
+            {"lesson": str, "evidence_refs": list},
+            experience.propose_lesson,
+            write, ("lesson", "evidence_refs")))
 
     def _read(self, path: str) -> str:
         target = self.guard.resolve(path, must_exist=True)
