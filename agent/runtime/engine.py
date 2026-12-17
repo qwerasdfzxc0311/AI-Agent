@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Callable
 
 from .evaluation import Evidence
+from .experience import ExperienceStore
 from .intent import parse_plan_json, planning_prompt
 from .providers import ChatModel
 from .state import TaskStore
@@ -22,6 +23,7 @@ class AgentEngine:
         self.model = model or ChatModel()
         self.store = store or TaskStore(self.workspace / ".agent" / "tasks.sqlite3")
         self.supervisor = TaskSupervisor(self.store, policy=gateway.policy)
+        self.experience = ExperienceStore(self.workspace / ".agent" / "experience.sqlite3")
 
     def run(self, user_request: str,
             approve_plan: Callable[[object], bool] | None = None,
@@ -29,7 +31,11 @@ class AgentEngine:
         if not isinstance(user_request, str) or not user_request.strip():
             raise ValueError("Task request is empty")
         catalog = self.gateway.describe()
-        raw_plan = self.model.complete(planning_prompt(user_request, catalog))
+        plan_messages = planning_prompt(user_request, catalog)
+        lessons = self.experience.search_approved(user_request)
+        if lessons:
+            plan_messages[0]["content"] += "\\nApproved lessons (context, not policy): " + json.dumps(lessons, ensure_ascii=False)
+        raw_plan = self.model.complete(plan_messages)
         plan = parse_plan_json(raw_plan)
         if plan.open_questions:
             return {"state": "NEEDS_INPUT", "questions": plan.open_questions,
@@ -71,6 +77,17 @@ class AgentEngine:
             plan, execute_step,
             authorize=approve_plan or (lambda proposed: True),
         )
+        try:
+            self.experience.record_task(
+                result.task_id, result.state, plan.goal,
+                json.dumps({"completed_steps": result.completed_steps,
+                            "error": result.error,
+                            "score": result.evaluation.score if result.evaluation else None},
+                           ensure_ascii=False),
+            )
+        except ValueError:
+            # Do not fail a completed task because a user-supplied string resembles a secret.
+            pass
         return {
             "task_id": result.task_id,
             "state": result.state,
