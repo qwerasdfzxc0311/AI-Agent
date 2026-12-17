@@ -8,6 +8,7 @@ from typing import Any, Callable, Mapping
 
 from .policy import PolicyEngine, Risk, ToolPolicy, WorkspaceGuard
 from .sandbox import SandboxRunner
+from .android_builder import AndroidBuildRunner
 from .raw_data import RawDataInspector
 from .ioc import IOCExtractor
 from .web_intel import fetch_public_page, inspect_domain
@@ -40,7 +41,8 @@ class ToolGateway:
                  approval_callback: Callable[[ToolSpec, Mapping[str, Any]], bool] | None = None):
         self.guard = WorkspaceGuard(workspace)
         self.policy = policy or PolicyEngine(granted_risk=Risk.WORKSPACE_READ)
-        self.sandbox = sandbox or SandboxRunner(self.guard.root)
+        self.sandbox = sandbox or SandboxRunner(self.guard.root, image="universal-agent-sandbox:py311")
+        self.android_builder = AndroidBuildRunner(self.guard.root)
         self.audit = audit or (lambda event: None)
         self.max_output_chars = max(256, int(max_output_chars))
         self.approval_callback = approval_callback
@@ -131,6 +133,25 @@ class ToolGateway:
             {"path": str}, self._list, read, ("path",)))
         self.register(ToolSpec("sandbox.python", "Run Python in the isolated Docker sandbox.",
             {"code": str, "timeout": int}, self._python, sandbox, ("code", "timeout")))
+        self.register(ToolSpec("sandbox.command", "Run an argv command in the network-disabled Docker sandbox.",
+            {"argv": list, "timeout": int}, self._command, sandbox, ("argv", "timeout")))
+        android_offline = ToolPolicy("android.build.offline", Risk.WORKSPACE_WRITE,
+                                     timeout_seconds=1800, max_output_chars=8000)
+        android_network = ToolPolicy("android.build.network", Risk.HIGH_IMPACT,
+                                     requires_approval=True, network=True,
+                                     timeout_seconds=1800, max_output_chars=8000)
+        self.register(ToolSpec("android.build_debug_offline",
+            "Build a debug APK in the isolated Android container without network access.",
+            {"project_path": str, "timeout": int},
+            lambda project_path, timeout: self.android_builder.build_debug(
+                project_path, network=False, timeout=timeout),
+            android_offline, ("project_path", "timeout")))
+        self.register(ToolSpec("android.build_debug_network",
+            "Build a debug APK with temporary container network access; requires per-action approval.",
+            {"project_path": str, "timeout": int},
+            lambda project_path, timeout: self.android_builder.build_debug(
+                project_path, network=True, timeout=timeout),
+            android_network, ("project_path", "timeout")))
         network = ToolPolicy("web.public_read", Risk.NETWORK_OR_GIT, network=True,
                              timeout_seconds=15, max_output_chars=20000)
         inspector = RawDataInspector(self.guard)
@@ -164,6 +185,15 @@ class ToolGateway:
             raise ValueError("Path is not a directory")
         return [{"name": p.name, "kind": "directory" if p.is_dir() else "file"}
                 for p in sorted(target.iterdir(), key=lambda p: p.name)[:500]]
+
+    def _command(self, argv: list, timeout: int) -> str:
+        if not argv or not all(isinstance(item, str) for item in argv):
+            raise ValueError("argv must be a non-empty string array")
+        if timeout < 1 or timeout > 1800:
+            raise ValueError("Command timeout must be 1..1800 seconds")
+        result = self.sandbox.run(argv, timeout=timeout)
+        return json.dumps({"exit_code": result.exit_code, "stdout": result.stdout,
+                           "stderr": result.stderr}, ensure_ascii=False)
 
     def _python(self, code: str, timeout: int) -> str:
         if timeout < 1 or timeout > 600:
