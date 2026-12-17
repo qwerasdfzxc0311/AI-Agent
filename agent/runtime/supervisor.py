@@ -16,6 +16,10 @@ class SupervisorResult:
     completed_steps: list[str]
     error: str | None = None
 
+class ExecutionPaused(RuntimeError):
+    """A task needs owner input before its next action can run."""
+
+
 class TaskSupervisor:
     """Coordinates injected, policy-aware adapters; it does not execute model text."""
     def __init__(self, store: TaskStore, policy: PolicyEngine | None = None,
@@ -76,6 +80,11 @@ class TaskSupervisor:
             })
             return SupervisorResult(task_id, "FAILED", evaluation, completed,
                                     "Acceptance criteria or independent review failed")
+        except ExecutionPaused as exc:
+            current = self.store.get(task_id)["state"]
+            if current in {"EXECUTE", "VERIFY", "AUTHORIZE"}:
+                self.store.transition(task_id, "PAUSED", {"reason": str(exc)[:500]})
+            return SupervisorResult(task_id, "PAUSED", None, completed, str(exc))
         except Exception as exc:
             current = self.store.get(task_id)["state"]
             if current not in {"FAILED", "COMPLETE", "CANCELLED"}:
