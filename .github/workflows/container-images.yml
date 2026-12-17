@@ -3,6 +3,12 @@ on:
   push:
     branches:
       - "development/**"
+    paths:
+      - "Dockerfile.sandbox"
+      - "Dockerfile.browser"
+      - "Dockerfile.android"
+      - "android/blueprints/**"
+      - ".github/workflows/container-images.yml"
   pull_request:
   workflow_dispatch:
 permissions:
