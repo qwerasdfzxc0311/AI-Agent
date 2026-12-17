@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+from pathlib import Path
 
 from agent.runtime.gateway import ToolGateway, ToolSpec
 from agent.runtime.policy import PolicyDenied, PolicyEngine, Risk, ToolPolicy
