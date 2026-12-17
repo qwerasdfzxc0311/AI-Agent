@@ -8,6 +8,9 @@ from typing import Any, Callable, Mapping
 
 from .policy import PolicyEngine, Risk, ToolPolicy, WorkspaceGuard
 from .sandbox import SandboxRunner
+from .raw_data import RawDataInspector
+from .ioc import IOCExtractor
+from .web_intel import fetch_public_page, inspect_domain
 
 
 @dataclass(frozen=True)
@@ -111,6 +114,18 @@ class ToolGateway:
             {"path": str}, self._list, read, ("path",)))
         self.register(ToolSpec("sandbox.python", "Run Python in the isolated Docker sandbox.",
             {"code": str, "timeout": int}, self._python, sandbox, ("code", "timeout")))
+        network = ToolPolicy("web.public_read", Risk.NETWORK_OR_GIT, network=True,
+                             timeout_seconds=15, max_output_chars=20000)
+        inspector = RawDataInspector(self.guard)
+        ioc = IOCExtractor()
+        self.register(ToolSpec("web.domain_inspect", "Inspect public DNS and TLS metadata.",
+            {"domain": str}, inspect_domain, network, ("domain",)))
+        self.register(ToolSpec("web.read_page", "Read public HTML or text pages without submitting forms.",
+            {"url": str}, fetch_public_page, network, ("url",)))
+        self.register(ToolSpec("data.inspect", "Validate and summarize JSON, CSV, XML or text files.",
+            {"path": str}, inspector.inspect, read, ("path",)))
+        self.register(ToolSpec("security.extract_ioc", "Extract public indicators from supplied threat text.",
+            {"text": str}, ioc.extract, read, ("text",)))
 
     def _read(self, path: str) -> str:
         target = self.guard.resolve(path, must_exist=True)
