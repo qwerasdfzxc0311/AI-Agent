@@ -4,7 +4,8 @@ import unittest
 from pathlib import Path
 
 from agent.runtime.engine import AgentEngine
-from agent.runtime.gateway import ToolGateway
+from agent.runtime.gateway import ToolGateway, ToolSpec
+from agent.runtime.policy import Risk, ToolPolicy
 from agent.runtime.raw_data import RawDataInspector
 from agent.runtime.policy import PolicyEngine, Risk, WorkspaceGuard
 from agent.runtime.web_intel import UnsafeTarget, validate_public_url
@@ -55,6 +56,33 @@ class FakeRetryModel:
                            "criteria": ["file written"]})
 
 
+class FakeObservationModel:
+    def __init__(self):
+        self.calls = 0
+    def complete(self, messages):
+        self.calls += 1
+        if self.calls == 1:
+            return json.dumps({
+                "goal": "Use research output",
+                "acceptance_criteria": ["research completed", "note saved"],
+                "steps": [
+                    {"step_id": "research", "title": "Research", "description": "Get a result",
+                     "acceptance": ["research completed"], "tool_hints": ["test.first"]},
+                    {"step_id": "save", "title": "Save", "description": "Save the prior result",
+                     "depends_on": ["research"], "acceptance": ["note saved"],
+                     "tool_hints": ["workspace.write"]}
+                ]
+            })
+        if self.calls == 2:
+            return json.dumps({"tool": "test.first", "arguments": {},
+                               "criteria": ["research completed"]})
+        prior = json.loads(messages[1]["content"])["previous_tool_observations"]
+        assert "observed data" in prior[0]["output_or_error"]
+        return json.dumps({"tool": "workspace.write",
+                           "arguments": {"path": "from-research.txt", "content": prior[0]["output_or_error"]},
+                           "criteria": ["note saved"]})
+
+
 class RuntimeIntegrationTests(unittest.TestCase):
     def test_engine_plans_executes_and_evaluates_through_gateway(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -70,6 +98,17 @@ class RuntimeIntegrationTests(unittest.TestCase):
             result = engine.run("Create retry.txt containing recovered")
             self.assertEqual(result["state"], "COMPLETE")
             self.assertEqual((Path(tmp) / "retry.txt").read_text(), "recovered")
+
+    def test_previous_tool_output_is_available_to_later_steps(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            gateway = ToolGateway.owner_profile(tmp)
+            gateway.register(ToolSpec("test.first", "Return deterministic research data", {},
+                                      lambda: "observed data",
+                                      ToolPolicy("test.first", Risk.WORKSPACE_READ)))
+            engine = AgentEngine(tmp, gateway, model=FakeObservationModel())
+            result = engine.run("Research then save the result")
+            self.assertEqual(result["state"], "COMPLETE")
+            self.assertEqual((Path(tmp) / "from-research.txt").read_text(), "observed data")
 
     def test_raw_json_inspection(self):
         with tempfile.TemporaryDirectory() as tmp:
