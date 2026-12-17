@@ -1,0 +1,24 @@
+FROM ubuntu:24.04
+ENV DEBIAN_FRONTEND=noninteractive \
+    ANDROID_HOME=/opt/android-sdk \
+    ANDROID_SDK_ROOT=/opt/android-sdk \
+    JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64 \
+    PATH=/opt/android-sdk/cmdline-tools/latest/bin:/opt/android-sdk/platform-tools:/opt/android-sdk/build-tools/35.0.0:$PATH
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    openjdk-17-jdk-headless curl unzip git ca-certificates bash \
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /opt/android-sdk/cmdline-tools
+ARG ANDROID_CMDLINE_TOOLS_URL
+RUN test -n "$ANDROID_CMDLINE_TOOLS_URL" \
+    && curl -fsSL "$ANDROID_CMDLINE_TOOLS_URL" -o /tmp/cmdline-tools.zip \
+    && unzip -q /tmp/cmdline-tools.zip -d /tmp/android-tools \
+    && mv /tmp/android-tools/cmdline-tools /opt/android-sdk/cmdline-tools/latest \
+    && rm -rf /tmp/android-tools /tmp/cmdline-tools.zip \
+    && yes | sdkmanager --licenses >/dev/null \
+    && sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" \
+    && useradd --create-home --uid 10001 builder \
+    && mkdir -p /workspace /home/builder/.gradle \
+    && chown -R builder:builder /workspace /home/builder
+WORKDIR /workspace
+USER 10001:10001
+CMD ["bash"]
