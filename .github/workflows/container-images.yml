@@ -7,6 +7,7 @@ on:
       - "Dockerfile.sandbox"
       - "Dockerfile.browser"
       - "Dockerfile.android"
+      - "agent/runtime/android_builder.py"
       - "android/blueprints/**"
       - ".github/workflows/container-images.yml"
   pull_request:
