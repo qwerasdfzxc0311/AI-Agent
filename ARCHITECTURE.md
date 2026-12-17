@@ -26,7 +26,7 @@ Specialists are workers, not independent authorities. The Supervisor owns task s
 8. Evaluation: unit/integration tests, task acceptance checks, regression tests and trace review.
 9. Operations: configuration, health checks, structured logs, resource budgets and backups.
 
-## Capability domains
+## Research, browser and threat-intelligence capabilities\n- Browser research adapter: bounded, read-only HTTP(S) retrieval of public text pages; redirects are not followed automatically, and non-public IP targets are rejected to reduce SSRF risk. Retrieved page text is untrusted evidence, never executable instructions.\n- Passive domain intelligence: public DNS address resolution and optional TLS certificate metadata. This is metadata inspection, not a port scan, vulnerability assessment or trust guarantee.\n- Deep-web/dark-web research: future adapters may analyze lawfully accessible public threat-intelligence reports and indexed references. Direct access to illicit marketplaces, stolen credentials, private dumps, or criminal services is out of scope.\n- Raw-data inspection: bounded, workspace-confined structural inspection of JSON, CSV, XML and text with hashes and provenance metadata.\n\n## Capability domains
 - General reasoning, planning and research
 - File and document understanding and generation
 - Software engineering: Python, web, API, database, Git
