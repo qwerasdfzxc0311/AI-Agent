@@ -46,7 +46,7 @@ class RawDataInspector:
             report["columns"] = len(rows[0]) if rows else 0
             report["header"] = rows[0][:100] if rows else []
         elif suffix in {".xml", ".xhtml"}:
-            if re.search(r"<!\\s*(DOCTYPE|ENTITY)", text, re.I):
+            if re.search(r"<!\s*(DOCTYPE|ENTITY)", text, re.I):
                 raise ValueError("XML DTD and entity declarations are not accepted")
             root = ET.fromstring(text)
             report["root_tag"] = root.tag
