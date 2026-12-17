@@ -25,8 +25,14 @@ Initial runtime components:
 - Artifact inventory with SHA-256 checksums.\n- Passive public-web retrieval and domain/DNS/TLS metadata inspection with private-network target rejection.\n- Workspace-confined JSON, CSV, XML and text inspection with size limits and SHA-256 provenance.\n- Defensive IOC extraction (domains, public IPv4 addresses, email indicators and file hashes) from supplied threat reports.
 - Declarative reusable skill registry.
 - Configurable OpenAI-compatible model adapter; Ollama remains the default.
-- Python and Android build container definitions.
-- Unit tests and a GitHub Actions test workflow.
+- Public-web search and an isolated, read-only Playwright browser container.
+- Domain DNS/TLS metadata inspection and URL/private-network checks.
+- Workspace file search/copy/move/delete controls; destructive operations require one-time owner approval.
+- PDF, DOCX, XLSX, CSV, JSON, XML and text inspection with bounded extraction.
+- Android project scaffolding and isolated debug-APK builder.
+- Loopback-only web dashboard with task monitoring and per-action approval queue.
+- Bounded safe-tool self-correction and human-approved reusable lessons.
+- Unit tests, Python CI and container/Android build verification workflows.
 
 ## Important security note
 
@@ -34,14 +40,16 @@ The original prototype's `agent/tools.py` contains direct host-shell and dynamic
 
 ## Development status
 
-These runtime components are an incremental foundation, not a finished autonomous agent. The GitHub Actions workflow and tests must pass before merging. Android SDK image construction requires the official command-line tools archive URL to be supplied at build time. APK signing, device installation, publishing, external network access and destructive operations remain separate permission-gated capabilities.
+The runtime is still under verification and is not yet a finished production agent. Python tests and container builds are checked in GitHub Actions; the Android workflow also attempts a real sample APK build. APK signing, device installation, publishing and authenticated account automation are not included. Public-web tools do not crawl .onion services, bypass logins, scan ports or exploit systems.
 
 ## New runtime CLI (experimental integration)
 
-Build the Python sandbox image first, then install dependencies and run the integrated runtime:
+Build the required container images, install dependencies and run the integrated runtime:
 
 ```bash
 docker build -f Dockerfile.sandbox -t universal-agent-sandbox:py311 .
+docker build -f Dockerfile.browser -t universal-agent-browser:pw152 .
+docker build -f Dockerfile.android -t universal-agent-android-builder:latest .
 pip install -r requirements.txt
 ollama serve
 ollama pull llama3.2
