@@ -19,10 +19,12 @@ class SandboxUnavailable(RuntimeError):
 
 class SandboxRunner:
     def __init__(self, workspace: str | Path, image: str = "universal-agent-sandbox:py311",
-                 memory: str = "2g", cpus: str = "2", pids_limit: int = 128):
+                 memory: str | None = None, cpus: str | None = None, pids_limit: int | None = None):
         self.guard = WorkspaceGuard(workspace)
-        self.image, self.memory, self.cpus = image, memory, cpus
-        self.pids_limit = int(pids_limit)
+        self.image = image
+        self.memory = memory or os.getenv("AGENT_SANDBOX_MEMORY", "4g")
+        self.cpus = cpus or os.getenv("AGENT_SANDBOX_CPUS", "4")
+        self.pids_limit = int(pids_limit if pids_limit is not None else os.getenv("AGENT_SANDBOX_PIDS", "256"))
 
     def run(self, command: Sequence[str], *, timeout: int = 120, network: bool = False) -> SandboxResult:
         if not command or not all(isinstance(x, str) for x in command):
