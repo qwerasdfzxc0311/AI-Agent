@@ -46,9 +46,11 @@ pip install -r requirements.txt
 ollama serve
 ollama pull llama3.2
 python runtime_main.py --workspace ./agent_workspace
+# Local web dashboard (in another terminal)
+python runtime_ui.py --workspace ./agent_workspace
 ```
 
-For Android APK generation, build the dedicated image using the instructions in [runtime build guide](runtime/BUILD_ENVIRONMENT.md). The legacy `python main.py` remains separate and is not yet migrated to the new policy gateway.
+For browser research, also build `Dockerfile.browser` as described in the [runtime build guide](runtime/BUILD_ENVIRONMENT.md). For Android APK generation, build the dedicated Android image there as well. The legacy `python main.py` remains separate and is not yet migrated to the new policy gateway.
 
 ## Existing CLI setup
 
