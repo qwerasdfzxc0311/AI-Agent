@@ -31,7 +31,7 @@ class AndroidBuilderTests(unittest.TestCase):
             run_args = invoked[-1]
             self.assertIn("--network=none", run_args)
             self.assertNotIn("--read-only", run_args)
-            self.assertIn("HOME=/home/builder", run_args)
+            self.assertIn("HOME=/tmp/home", run_args)
             self.assertFalse(result["network_enabled"])
             self.assertEqual(result["artifacts"][0]["size_bytes"], 8)
 
