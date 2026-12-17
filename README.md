@@ -36,6 +36,20 @@ The original prototype's `agent/tools.py` contains direct host-shell and dynamic
 
 These runtime components are an incremental foundation, not a finished autonomous agent. The GitHub Actions workflow and tests must pass before merging. Android SDK image construction requires the official command-line tools archive URL to be supplied at build time. APK signing, device installation, publishing, external network access and destructive operations remain separate permission-gated capabilities.
 
+## New runtime CLI (experimental integration)
+
+Build the Python sandbox image first, then install dependencies and run the integrated runtime:
+
+```bash
+docker build -f Dockerfile.sandbox -t universal-agent-sandbox:py311 .
+pip install -r requirements.txt
+ollama serve
+ollama pull llama3.2
+python runtime_main.py --workspace ./agent_workspace
+```
+
+For Android APK generation, build the dedicated image using the instructions in [runtime build guide](runtime/BUILD_ENVIRONMENT.md). The legacy `python main.py` remains separate and is not yet migrated to the new policy gateway.
+
 ## Existing CLI setup
 
 ```bash
