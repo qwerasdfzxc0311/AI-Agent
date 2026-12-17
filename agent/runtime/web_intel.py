@@ -163,3 +163,25 @@ def fetch_public_page(url: str, *, timeout: float = 10.0, max_bytes: int = 1_000
         return {"url": url, "status": exc.code, "error": "HTTP response error"}
     except (URLError, TimeoutError, OSError) as exc:
         return {"url": url, "error": type(exc).__name__}
+
+
+
+def search_public_web(query: str, max_results: int = 5) -> list[dict[str, str]]:
+    """Search public web indexes; results are leads, not verified facts."""
+    phrase = query.strip()
+    if not phrase or len(phrase) > 500:
+        raise ValueError("Search query must contain 1..500 characters")
+    if max_results < 1 or max_results > 10:
+        raise ValueError("max_results must be 1..10")
+    try:
+        from duckduckgo_search import DDGS
+    except ImportError as exc:
+        raise RuntimeError("Install requirements.txt to enable public web search") from exc
+    with DDGS() as search:
+        rows = list(search.text(phrase, max_results=max_results))
+    return [{
+        "title": str(row.get("title", ""))[:300],
+        "url": str(row.get("href", ""))[:2000],
+        "snippet": str(row.get("body", ""))[:1000],
+        "trust_note": "Search result is unverified; open and cross-check the source."
+    } for row in rows]
