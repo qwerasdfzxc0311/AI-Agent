@@ -4,6 +4,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import json
+import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
@@ -36,11 +37,17 @@ class RawDataInspector:
             parsed = json.loads(text)
             report["structure"] = self._shape(parsed)
         elif suffix == ".csv":
-            rows = list(csv.reader(text.splitlines()))
+            rows = []
+            for index, row in enumerate(csv.reader(text.splitlines())):
+                if index >= 2001:
+                    break
+                rows.append(row)
             report["rows"] = max(0, len(rows) - 1)
             report["columns"] = len(rows[0]) if rows else 0
             report["header"] = rows[0][:100] if rows else []
         elif suffix in {".xml", ".xhtml"}:
+            if re.search(r"<!\\s*(DOCTYPE|ENTITY)", text, re.I):
+                raise ValueError("XML DTD and entity declarations are not accepted")
             root = ET.fromstring(text)
             report["root_tag"] = root.tag
             report["element_count"] = sum(1 for _ in root.iter())
