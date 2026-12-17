@@ -6,7 +6,7 @@ class FakeEngine:
     def __init__(self):
         self.gateway=SimpleNamespace(describe=lambda:[{"name":"workspace.read"}])
         self.workspace="/tmp/workspace"
-    def run(self,request,approve_action=None):
+    def run(self,request,approve_plan=None,approve_action=None):
         return {"state":"COMPLETE","task_id":"fake","request":request}
 
 class DashboardTests(unittest.TestCase):
