@@ -13,6 +13,7 @@ from .raw_data import RawDataInspector
 from .ioc import IOCExtractor
 from .experience import ExperienceStore
 from .web_intel import fetch_public_page, inspect_domain, search_public_web
+from .browser import BrowserRunner
 
 
 @dataclass(frozen=True)
@@ -44,6 +45,7 @@ class ToolGateway:
         self.policy = policy or PolicyEngine(granted_risk=Risk.WORKSPACE_READ)
         self.sandbox = sandbox or SandboxRunner(self.guard.root, image="universal-agent-sandbox:py311")
         self.android_builder = AndroidBuildRunner(self.guard.root)
+        self.browser = BrowserRunner(self.guard.root)
         self.audit = audit or (lambda event: None)
         self.max_output_chars = max(256, int(max_output_chars))
         self.approval_callback = approval_callback
@@ -158,6 +160,8 @@ class ToolGateway:
         inspector = RawDataInspector(self.guard)
         ioc = IOCExtractor()
         experience = ExperienceStore(self.guard.root / ".agent" / "experience.sqlite3")
+        self.register(ToolSpec("browser.open", "Open and inspect a public website in isolated headless Chromium; read-only, no form submission.",
+            {"url": str, "timeout": int}, self.browser.open, network, ("url",)))
         self.register(ToolSpec("web.search", "Search public web indexes for research leads.",
             {"query": str, "max_results": int}, search_public_web, network, ("query",)))
         self.register(ToolSpec("web.domain_inspect", "Inspect public DNS and TLS metadata.",
