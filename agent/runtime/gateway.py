@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Mapping
@@ -134,6 +135,17 @@ class ToolGateway:
             {"path": str, "content": str}, self._write, write, ("path", "content")))
         self.register(ToolSpec("workspace.list", "List entries in a workspace directory.",
             {"path": str}, self._list, read, ("path",)))
+        self.register(ToolSpec("workspace.search", "Search text files in the workspace, excluding dependency and metadata folders.",
+            {"path": str, "query": str, "max_results": int}, self._search, read, ("path", "query")))
+        self.register(ToolSpec("workspace.mkdir", "Create a directory inside the workspace.",
+            {"path": str}, self._mkdir, write, ("path",)))
+        self.register(ToolSpec("workspace.copy", "Copy a file or directory within the workspace.",
+            {"source": str, "destination": str}, self._copy, write, ("source", "destination")))
+        destructive = ToolPolicy("workspace.delete", Risk.HIGH_IMPACT, requires_approval=True)
+        self.register(ToolSpec("workspace.delete", "Delete a workspace file or directory; requires owner approval.",
+            {"path": str}, self._delete, destructive, ("path",)))
+        self.register(ToolSpec("workspace.move", "Move or rename a workspace path; requires owner approval.",
+            {"source": str, "destination": str}, destructive, ("source", "destination")))
         self.register(ToolSpec("sandbox.python", "Run Python in the isolated Docker sandbox.",
             {"code": str, "timeout": int}, self._python, sandbox, ("code", "timeout")))
         self.register(ToolSpec("sandbox.command", "Run an argv command in the network-disabled Docker sandbox.",
@@ -202,6 +214,64 @@ class ToolGateway:
             raise ValueError("Path is not a directory")
         return [{"name": p.name, "kind": "directory" if p.is_dir() else "file"}
                 for p in sorted(target.iterdir(), key=lambda p: p.name)[:500]]
+
+    def _mkdir(self, path: str) -> str:
+        target = self.guard.resolve(path)
+        target.mkdir(parents=True, exist_ok=True)
+        return "Directory ready: " + str(target.relative_to(self.guard.root))
+
+    def _copy(self, source: str, destination: str) -> str:
+        src = self.guard.resolve(source, must_exist=True)
+        dst = self.guard.resolve(destination)
+        if src == self.guard.root or dst == self.guard.root or dst.exists():
+            raise ValueError("Invalid source or destination")
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        if src.is_dir():
+            shutil.copytree(src, dst)
+        else:
+            shutil.copy2(src, dst)
+        return "Copied to: " + str(dst.relative_to(self.guard.root))
+
+    def _delete(self, path: str) -> str:
+        target = self.guard.resolve(path, must_exist=True)
+        if target == self.guard.root:
+            raise PermissionError("Workspace root cannot be deleted")
+        if target.is_dir():
+            shutil.rmtree(target)
+        else:
+            target.unlink()
+        return "Deleted: " + str(target.relative_to(self.guard.root))
+
+    def _search(self, path: str, query: str, max_results: int = 30) -> list[dict]:
+        if not query or len(query) > 300:
+            raise ValueError("Search query must contain 1..300 characters")
+        if max_results < 1 or max_results > 100:
+            raise ValueError("max_results must be 1..100")
+        root = self.guard.resolve(path, must_exist=True)
+        if not root.is_dir():
+            raise ValueError("Search path must be a directory")
+        ignored = {".git", ".agent", "node_modules", ".gradle", "build", "__pycache__"}
+        matches, scanned = [], 0
+        needle = query.casefold()
+        for file in root.rglob("*"):
+            if any(part in ignored for part in file.relative_to(root).parts):
+                continue
+            if not file.is_file() or file.is_symlink() or file.stat().st_size > 1_000_000:
+                continue
+            scanned += 1
+            if scanned > 2000:
+                break
+            try:
+                lines = file.read_text(encoding="utf-8").splitlines()
+            except (UnicodeDecodeError, OSError):
+                continue
+            for number, line in enumerate(lines, 1):
+                if needle in line.casefold():
+                    matches.append({"path": str(file.relative_to(self.guard.root)),
+                                    "line": number, "text": line[:500]})
+                    if len(matches) >= max_results:
+                        return matches
+        return matches
 
     def _command(self, argv: list, timeout: int) -> str:
         if not argv or len(argv) > 100 or not all(
