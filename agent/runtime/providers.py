@@ -1,6 +1,9 @@
 """Provider-neutral chat adapter for local and explicitly configured model endpoints."""
 from __future__ import annotations
 import os
+from dotenv import load_dotenv
+
+load_dotenv()
 from dataclasses import dataclass
 from typing import Any
 
