@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from agent.runtime.policy import UnsafeTarget if False else WorkspaceGuard
+from agent.runtime.policy import WorkspaceGuard
 from agent.runtime.raw_data import RawDataInspector
 from agent.runtime.web_intel import UnsafeTarget, validate_public_url
 
