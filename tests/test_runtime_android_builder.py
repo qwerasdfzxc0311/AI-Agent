@@ -16,7 +16,9 @@ class AndroidBuilderTests(unittest.TestCase):
             wrapper.write_text("#!/bin/sh\n")
             apk = project / "app/build/outputs/apk/debug/app-debug.apk"
 
+            invoked = []
             def fake_run(args, **kwargs):
+                invoked.append(args)
                 if args[:3] == ["docker", "image", "inspect"]:
                     return subprocess.CompletedProcess(args, 0, "", "")
                 apk.parent.mkdir(parents=True, exist_ok=True)
@@ -26,6 +28,10 @@ class AndroidBuilderTests(unittest.TestCase):
             with patch("agent.runtime.android_builder.subprocess.run", side_effect=fake_run):
                 result = AndroidBuildRunner(tmp).build_debug("mobile", network=False)
             self.assertTrue(result["ok"])
+            run_args = invoked[-1]
+            self.assertIn("--network=none", run_args)
+            self.assertNotIn("--read-only", run_args)
+            self.assertIn("HOME=/home/builder", run_args)
             self.assertFalse(result["network_enabled"])
             self.assertEqual(result["artifacts"][0]["size_bytes"], 8)
 
