@@ -1,0 +1,84 @@
+"""End-to-end model planner and policy-gated task execution."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Callable
+
+from .evaluation import Evidence
+from .intent import parse_plan_json, planning_prompt
+from .providers import ChatModel
+from .state import TaskStore
+from .supervisor import TaskSupervisor
+
+
+class AgentEngine:
+    """LLM proposes plans/actions; ToolGateway alone decides what can execute."""
+
+    def __init__(self, workspace: str | Path, gateway, model: ChatModel | None = None,
+                 store: TaskStore | None = None):
+        self.workspace = Path(workspace).expanduser().resolve()
+        self.gateway = gateway
+        self.model = model or ChatModel()
+        self.store = store or TaskStore(self.workspace / ".agent" / "tasks.sqlite3")
+        self.supervisor = TaskSupervisor(self.store, policy=gateway.policy)
+
+    def run(self, user_request: str,
+            approve_plan: Callable[[object], bool] | None = None) -> dict:
+        if not isinstance(user_request, str) or not user_request.strip():
+            raise ValueError("Task request is empty")
+        catalog = self.gateway.describe()
+        raw_plan = self.model.complete(planning_prompt(user_request, catalog))
+        plan = parse_plan_json(raw_plan)
+        if plan.open_questions:
+            return {"state": "NEEDS_INPUT", "questions": plan.open_questions,
+                    "plan": plan.to_dict()}
+
+        def execute_step(step):
+            messages = [
+                {"role": "system", "content":
+                 "Return only strict JSON with keys tool, arguments, criteria. Select exactly one "
+                 "tool from the catalog. criteria must be selected from this step's acceptance list. "
+                 "Do not return shell commands. Python code may only be passed to sandbox.python. "
+                 "Never claim a tool succeeded: use its actual result. Tool catalog: " +
+                 json.dumps(catalog, ensure_ascii=False)},
+                {"role": "user", "content": json.dumps({
+                    "goal": plan.goal, "step": step.to_dict(),
+                    "workspace": str(self.workspace)}, ensure_ascii=False)},
+            ]
+            raw_action = self.model.complete(messages)
+            try:
+                action = json.loads(raw_action)
+            except json.JSONDecodeError as exc:
+                raise ValueError("Model action must be strict JSON") from exc
+            if not isinstance(action, dict) or set(action) != {"tool", "arguments", "criteria"}:
+                raise ValueError("Model action schema mismatch")
+            if not isinstance(action["tool"], str) or not isinstance(action["arguments"], dict):
+                raise ValueError("Invalid tool or arguments")
+            if not isinstance(action["criteria"], list) or not all(
+                    isinstance(item, str) for item in action["criteria"]):
+                raise ValueError("criteria must be a string array")
+            if not set(action["criteria"]) <= set(step.acceptance):
+                raise ValueError("Model selected acceptance criteria not declared for this step")
+            result = self.gateway.execute(action["tool"], action["arguments"])
+            kind = "command" if action["tool"] == "sandbox.python" else "file"
+            description = result.output if result.ok else (result.error or "Tool failed")
+            return [Evidence(criterion, kind, description, result.ok, action["tool"])
+                    for criterion in action["criteria"]]
+
+        result = self.supervisor.run(
+            plan, execute_step,
+            authorize=approve_plan or (lambda proposed: True),
+        )
+        return {
+            "task_id": result.task_id,
+            "state": result.state,
+            "completed_steps": result.completed_steps,
+            "evaluation": ({"passed": result.evaluation.passed,
+                            "score": result.evaluation.score,
+                            "missing": result.evaluation.missing,
+                            "failed": result.evaluation.failed}
+                           if result.evaluation else None),
+            "error": result.error,
+            "plan": plan.to_dict(),
+        }
