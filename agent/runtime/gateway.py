@@ -11,7 +11,7 @@ from .sandbox import SandboxRunner
 from .android_builder import AndroidBuildRunner
 from .raw_data import RawDataInspector
 from .ioc import IOCExtractor
-from .web_intel import fetch_public_page, inspect_domain
+from .web_intel import fetch_public_page, inspect_domain, search_public_web
 
 
 @dataclass(frozen=True)
@@ -156,6 +156,8 @@ class ToolGateway:
                              timeout_seconds=15, max_output_chars=20000)
         inspector = RawDataInspector(self.guard)
         ioc = IOCExtractor()
+        self.register(ToolSpec("web.search", "Search public web indexes for research leads.",
+            {"query": str, "max_results": int}, search_public_web, network, ("query",)))
         self.register(ToolSpec("web.domain_inspect", "Inspect public DNS and TLS metadata.",
             {"domain": str}, inspect_domain, network, ("domain",)))
         self.register(ToolSpec("web.read_page", "Read public HTML or text pages without submitting forms.",
