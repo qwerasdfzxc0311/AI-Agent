@@ -40,11 +40,15 @@ class WorkspaceGuard:
         candidate = Path(relative_path)
         if candidate.is_absolute():
             raise PolicyDenied("Absolute paths are not allowed")
-        resolved = (self.root / candidate).resolve(strict=must_exist)
+        # Resolve non-strictly first so traversal is rejected even when the
+        # outside target does not exist. Existing symlinks are still resolved.
+        resolved = (self.root / candidate).resolve(strict=False)
         try:
             resolved.relative_to(self.root)
         except ValueError as exc:
             raise PolicyDenied("Path escapes the task workspace") from exc
+        if must_exist and not resolved.exists():
+            raise FileNotFoundError(str(resolved))
         return resolved
 
 
