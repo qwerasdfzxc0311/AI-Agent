@@ -37,6 +37,14 @@ class GatewayTests(unittest.TestCase):
             approved = gateway.execute("publish", {}, approve=lambda spec, args: True)
             self.assertTrue(approved.ok)
 
+    def test_sandbox_command_blocks_shell_and_git_commit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            gateway = ToolGateway.owner_profile(tmp)
+            shell = gateway.execute("sandbox.command", {"argv": ["bash", "-c", "echo x"], "timeout": 5})
+            commit = gateway.execute("sandbox.command", {"argv": ["git", "commit", "-m", "x"], "timeout": 5})
+            self.assertFalse(shell.ok)
+            self.assertFalse(commit.ok)
+
     def test_custom_tool_requires_policy(self):
         with tempfile.TemporaryDirectory() as tmp:
             gateway = ToolGateway(tmp)
