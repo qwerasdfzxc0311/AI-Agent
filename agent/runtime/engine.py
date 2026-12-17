@@ -42,34 +42,48 @@ class AgentEngine:
                     "plan": plan.to_dict()}
 
         def execute_step(step):
-            messages = [
-                {"role": "system", "content":
-                 "Return only strict JSON with keys tool, arguments, criteria. Select exactly one "
-                 "tool from the catalog. criteria must be selected from this step's acceptance list. "
-                 "Do not return shell commands. Python code may only be passed to sandbox.python. "
-                 "Never claim a tool succeeded: use its actual result. Tool catalog: " +
-                 json.dumps(catalog, ensure_ascii=False)},
-                {"role": "user", "content": json.dumps({
-                    "goal": plan.goal, "step": step.to_dict(),
-                    "workspace": str(self.workspace)}, ensure_ascii=False)},
-            ]
-            raw_action = self.model.complete(messages)
-            try:
-                action = json.loads(raw_action)
-            except json.JSONDecodeError as exc:
-                raise ValueError("Model action must be strict JSON") from exc
-            if not isinstance(action, dict) or set(action) != {"tool", "arguments", "criteria"}:
-                raise ValueError("Model action schema mismatch")
-            if not isinstance(action["tool"], str) or not isinstance(action["arguments"], dict):
-                raise ValueError("Invalid tool or arguments")
-            if not isinstance(action["criteria"], list) or not all(
-                    isinstance(item, str) for item in action["criteria"]):
-                raise ValueError("criteria must be a string array")
-            if not set(action["criteria"]) <= set(step.acceptance):
-                raise ValueError("Model selected acceptance criteria not declared for this step")
-            result = self.gateway.execute(action["tool"], action["arguments"], approve=approve_action)
-            if not result.ok and result.error and "Per-action owner approval required" in result.error:
-                raise ExecutionPaused("Owner approval is required for: " + action["tool"])
+            previous_error = None
+            action = None
+            result = None
+            for attempt in range(2):
+                messages = [
+                    {"role": "system", "content":
+                     "Return only strict JSON with keys tool, arguments, criteria. Select exactly one "
+                     "tool from the catalog. criteria must be selected from this step's acceptance list. "
+                     "Do not return shell commands. Python code may only be passed to sandbox.python. "
+                     "Never claim a tool succeeded: use its actual result. Tool catalog: " +
+                     json.dumps(catalog, ensure_ascii=False)},
+                    {"role": "user", "content": json.dumps({
+                        "goal": plan.goal, "step": step.to_dict(),
+                        "workspace": str(self.workspace),
+                        "previous_attempt_error": previous_error}, ensure_ascii=False)},
+                ]
+                raw_action = self.model.complete(messages)
+                try:
+                    action = json.loads(raw_action)
+                except json.JSONDecodeError as exc:
+                    raise ValueError("Model action must be strict JSON") from exc
+                if not isinstance(action, dict) or set(action) != {"tool", "arguments", "criteria"}:
+                    raise ValueError("Model action schema mismatch")
+                if not isinstance(action["tool"], str) or not isinstance(action["arguments"], dict):
+                    raise ValueError("Invalid tool or arguments")
+                if not isinstance(action["criteria"], list) or not all(
+                        isinstance(item, str) for item in action["criteria"]):
+                    raise ValueError("criteria must be a string array")
+                if not set(action["criteria"]) <= set(step.acceptance):
+                    raise ValueError("Model selected acceptance criteria not declared for this step")
+                result = self.gateway.execute(action["tool"], action["arguments"], approve=approve_action)
+                if result.ok:
+                    break
+                if result.error and "Per-action owner approval required" in result.error:
+                    raise ExecutionPaused("Owner approval is required for: " + action["tool"])
+                declared = next((item for item in catalog if item["name"] == action["tool"]), None)
+                risk = declared.get("risk") if declared else None
+                # One self-correction attempt is allowed only for non-network, non-destructive tools.
+                if attempt == 0 and risk in {"READ_ONLY", "WORKSPACE_READ", "WORKSPACE_WRITE"}:
+                    previous_error = result.error or "Tool failed"
+                    continue
+                break
             kind = "command" if action["tool"] in {"sandbox.python", "sandbox.command"} else "file"
             description = result.output if result.ok else (result.error or "Tool failed")
             return [Evidence(criterion, kind, description, result.ok, action["tool"])
