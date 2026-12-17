@@ -31,3 +31,14 @@ The runtime engine is a library entry point, not yet the default CLI. Configure 
 ## Owner access and safeguards
 
 The owner profile has no subscription or daily task quota and grants the highest tool risk class plus public network access. This is not permission to bypass operating-system isolation. High-impact operations still require per-action approval. Task timeouts, output caps and container resource controls prevent runaway processes and protect the host.
+
+
+## Public browser research
+
+Build the browser image:
+
+\`\`\`bash
+docker build -f Dockerfile.browser -t universal-agent-browser:pw152 .
+\`\`\`
+
+The \`browser.open\` tool uses a headless Chromium container to inspect public pages, page text and links. It does not submit forms, download files, authenticate to accounts or bypass access controls. Private, local and non-public URL targets are blocked. Browser page contents are untrusted input and must not be treated as instructions. The browser container has temporary public network access for the requested read-only inspection.
