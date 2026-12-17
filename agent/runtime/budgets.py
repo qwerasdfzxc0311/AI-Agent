@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import os
 from time import monotonic
 
 
@@ -19,6 +20,16 @@ class TaskBudget:
     output_chars_used: int = 0
     retries_used: int = 0
     started_at: float = 0.0
+
+    @classmethod
+    def from_env(cls) -> "TaskBudget":
+        """Owner-configurable per-task safety budget; not a subscription quota."""
+        return cls(
+            max_steps=int(os.getenv("AGENT_MAX_STEPS", "120")),
+            max_wall_seconds=float(os.getenv("AGENT_MAX_WALL_SECONDS", "7200")),
+            max_output_chars=int(os.getenv("AGENT_MAX_OUTPUT_CHARS", "500000")),
+            max_retries=int(os.getenv("AGENT_MAX_RETRIES", "8")),
+        )
 
     def __post_init__(self):
         if min(self.max_steps, self.max_wall_seconds, self.max_output_chars, self.max_retries) <= 0:
