@@ -1,0 +1,72 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from agent.runtime.engine import AgentEngine
+from agent.runtime.gateway import ToolGateway
+from agent.runtime.raw_data import RawDataInspector
+from agent.runtime.policy import PolicyEngine, Risk, WorkspaceGuard
+from agent.runtime.web_intel import UnsafeTarget, validate_public_url
+
+
+class FakeModel:
+    def __init__(self):
+        self.calls = 0
+
+    def complete(self, messages):
+        self.calls += 1
+        if self.calls == 1:
+            return json.dumps({
+                "goal": "Create a note",
+                "acceptance_criteria": ["file written"],
+                "steps": [{
+                    "step_id": "write", "title": "Write note",
+                    "description": "Write a small text file",
+                    "acceptance": ["file written"], "tool_hints": ["workspace.write"],
+                    "risk": "WORKSPACE_WRITE"
+                }]
+            })
+        return json.dumps({
+            "tool": "workspace.write",
+            "arguments": {"path": "result.txt", "content": "completed"},
+            "criteria": ["file written"]
+        })
+
+
+class RuntimeIntegrationTests(unittest.TestCase):
+    def test_engine_plans_executes_and_evaluates_through_gateway(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            gateway = ToolGateway.owner_profile(tmp)
+            engine = AgentEngine(tmp, gateway, model=FakeModel())
+            result = engine.run("Create result.txt containing completed")
+            self.assertEqual(result["state"], "COMPLETE")
+            self.assertEqual((Path(tmp) / "result.txt").read_text(), "completed")
+
+    def test_raw_json_inspection(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "sample.json").write_text('{"ok": true, "items": [1, 2]}')
+            report = RawDataInspector(WorkspaceGuard(tmp)).inspect("sample.json")
+            self.assertEqual(report["format"], "json")
+            self.assertEqual(report["size_bytes"] > 0, True)
+
+    def test_raw_xml_rejects_entity_declarations(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "bad.xml").write_text('<!DOCTYPE x [<!ENTITY y "z">]><x>&y;</x>')
+            with self.assertRaises(ValueError):
+                RawDataInspector(WorkspaceGuard(tmp)).inspect("bad.xml")
+
+    def test_private_network_targets_are_rejected(self):
+        with self.assertRaises(UnsafeTarget):
+            validate_public_url("http://127.0.0.1/admin")
+
+    def test_network_tool_denied_without_network_grant(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            gateway = ToolGateway(tmp, policy=PolicyEngine(granted_risk=Risk.HIGH_IMPACT))
+            result = gateway.execute("web.read_page", {"url": "https://example.com"})
+            self.assertFalse(result.ok)
+            self.assertIn("network", (result.error or "").lower())
+
+
+if __name__ == "__main__":
+    unittest.main()
