@@ -59,10 +59,6 @@ def main() -> int:
             continue
         try:
             result = engine.run(request, approve_action=approve_action)
-            if result.get("task_id"):
-                summary = json.dumps(result.get("evaluation"), ensure_ascii=False)
-                experience.record_task(result["task_id"], result["state"],
-                                       result["plan"]["goal"], summary)
             print(json.dumps(result, ensure_ascii=False, indent=2))
         except Exception as exc:
             print("Runtime error:", type(exc).__name__, str(exc))
