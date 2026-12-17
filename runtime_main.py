@@ -16,6 +16,14 @@ def main() -> int:
     workspace = Path(args.workspace).expanduser().resolve()
     workspace.mkdir(parents=True, exist_ok=True)
 
+    def approve_plan(plan):
+        risky = any(step.risk in {"NETWORK_OR_GIT", "HIGH_IMPACT"} for step in plan.steps)
+        if not risky:
+            return True
+        print("\nPLAN REVIEW — tashqi tarmoq yoki yuqori ta’sirli qadam bor")
+        print(json.dumps(plan.to_dict(), ensure_ascii=False, indent=2)[:6000])
+        return input("Ushbu rejani davom ettirishga ruxsat berasizmi? [y/N]: ").strip().lower() == "y"
+
     def approve_action(spec, parameters):
         print("\nHIGH-IMPACT ACTION")
         print("Tool:", spec.name)
@@ -58,7 +66,7 @@ def main() -> int:
                 print("Review error:", type(exc).__name__, str(exc))
             continue
         try:
-            result = engine.run(request, approve_action=approve_action)
+            result = engine.run(request, approve_plan=approve_plan, approve_action=approve_action)
             print(json.dumps(result, ensure_ascii=False, indent=2))
         except Exception as exc:
             print("Runtime error:", type(exc).__name__, str(exc))
