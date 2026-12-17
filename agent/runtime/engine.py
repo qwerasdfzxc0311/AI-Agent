@@ -31,7 +31,7 @@ class AgentEngine:
             approve_action: Callable[[object, dict], bool] | None = None) -> dict:
         if not isinstance(user_request, str) or not user_request.strip():
             raise ValueError("Task request is empty")
-        budget = TaskBudget()
+        budget = TaskBudget.from_env()
         catalog = self.gateway.describe()
         plan_messages = planning_prompt(user_request, catalog)
         lessons = self.experience.search_approved(user_request)
