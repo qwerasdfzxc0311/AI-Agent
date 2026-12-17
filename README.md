@@ -51,6 +51,7 @@ docker build -f Dockerfile.sandbox -t universal-agent-sandbox:py311 .
 docker build -f Dockerfile.browser -t universal-agent-browser:pw152 .
 docker build -f Dockerfile.android -t universal-agent-android-builder:latest .
 pip install -r requirements.txt
+cp .env.example .env  # edit model and resource settings if needed
 ollama serve
 ollama pull llama3.2
 python runtime_main.py --workspace ./agent_workspace
