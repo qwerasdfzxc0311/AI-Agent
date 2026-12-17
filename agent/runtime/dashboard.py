@@ -1,6 +1,7 @@
 """Loopback-only dashboard and asynchronous task/approval broker."""
 from __future__ import annotations
 import json, secrets, threading, time, os
+from types import SimpleNamespace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 from urllib.parse import urlparse
@@ -26,7 +27,17 @@ class TaskManager:
         with self.lock:
             self.tasks[task_id]["state"] = "RUNNING"
         try:
-            result = self.engine.run(request, approve_action=self.request_approval)
+            result = self.engine.run(
+                request,
+                approve_plan=lambda plan: (
+                    self.request_approval(
+                        SimpleNamespace(name="plan.review"),
+                        {"goal": plan.goal, "steps": [step.to_dict() for step in plan.steps]}
+                    ) if any(step.risk in {"NETWORK_OR_GIT", "HIGH_IMPACT"} for step in plan.steps)
+                    else True
+                ),
+                approve_action=self.request_approval,
+            )
             with self.lock:
                 self.tasks[task_id]["state"] = result.get("state", "UNKNOWN")
                 self.tasks[task_id]["result"] = result
