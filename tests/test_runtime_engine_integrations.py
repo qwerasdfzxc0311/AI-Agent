@@ -99,7 +99,31 @@ class FakeNetworkPlanModel:
         })
 
 
+
+class FakeUnhintedNetworkActionModel:
+    def __init__(self):
+        self.calls = 0
+    def complete(self, messages):
+        self.calls += 1
+        if self.calls == 1:
+            return json.dumps({
+                "goal": "Research a page", "acceptance_criteria": ["research done"],
+                "steps": [{"step_id": "step", "title": "Research", "description": "Research",
+                           "acceptance": ["research done"], "tool_hints": [],
+                           "risk": "WORKSPACE_READ"}]
+            })
+        return json.dumps({"tool": "web.read_page", "arguments": {"url": "https://example.com"},
+                           "criteria": ["research done"]})
+
+
 class RuntimeIntegrationTests(unittest.TestCase):
+    def test_actual_risky_action_pauses_even_when_planner_omits_tool_hint(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            engine = AgentEngine(tmp, ToolGateway.owner_profile(tmp), model=FakeUnhintedNetworkActionModel())
+            result = engine.run("Research a public page")
+            self.assertEqual(result["state"], "PAUSED")
+            self.assertIn("Plan approval required", result["error"])
+
     def test_risky_tool_hint_pauses_when_no_plan_approval_callback_is_supplied(self):
         with tempfile.TemporaryDirectory() as tmp:
             engine = AgentEngine(tmp, ToolGateway.owner_profile(tmp), model=FakeNetworkPlanModel())
