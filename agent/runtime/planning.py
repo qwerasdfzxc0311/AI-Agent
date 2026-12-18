@@ -50,6 +50,10 @@ class TaskPlan:
             if step.step_id in step.depends_on:
                 raise ValueError(f"{step.step_id} cannot depend on itself")
         self.topological_order()  # raises on cycles
+        covered = {criterion for step in self.steps for criterion in step.acceptance}
+        uncovered = set(self.acceptance_criteria) - covered
+        if uncovered:
+            raise ValueError("No plan step claims these acceptance criteria: " + repr(sorted(uncovered)))
 
     def topological_order(self) -> list[str]:
         by_id = {step.step_id: step for step in self.steps}
