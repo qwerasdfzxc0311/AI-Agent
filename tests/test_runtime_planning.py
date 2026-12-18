@@ -8,7 +8,7 @@ class PlanningTests(unittest.TestCase):
             goal="Create and test a small app",
             acceptance_criteria=["tests pass"],
             steps=[
-                PlanStep("test", "Test", "Run tests", ("build",)),
+                PlanStep("test", "Test", "Run tests", ("build",), acceptance=("tests pass",)),
                 PlanStep("build", "Build", "Create source"),
             ],
         )
