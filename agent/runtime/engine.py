@@ -26,6 +26,19 @@ class AgentEngine:
         self.supervisor = TaskSupervisor(self.store, policy=gateway.policy)
         self.experience = ExperienceStore(self.workspace / ".agent" / "experience.sqlite3")
 
+    def plan_requires_approval(self, plan) -> bool:
+        """Derive review need from both declared risk and actual hinted tool metadata."""
+        catalog = {item["name"]: item for item in self.gateway.describe()}
+        for step in plan.steps:
+            if step.risk in {"NETWORK_OR_GIT", "HIGH_IMPACT"}:
+                return True
+            for name in step.tool_hints:
+                spec = catalog.get(name)
+                if spec and (spec.get("network") or spec.get("requires_approval") or
+                             spec.get("risk") in {"NETWORK_OR_GIT", "HIGH_IMPACT"}):
+                    return True
+        return False
+
     def run(self, user_request: str,
             approve_plan: Callable[[object], bool] | None = None,
             approve_action: Callable[[object, dict], bool] | None = None) -> dict:
@@ -102,7 +115,9 @@ class AgentEngine:
 
         result = self.supervisor.run(
             plan, execute_step, budget=budget,
-            authorize=approve_plan or (lambda proposed: True),
+            authorize=approve_plan or (
+                (lambda proposed: not self.plan_requires_approval(proposed))
+            ),
         )
         try:
             self.experience.record_task(
