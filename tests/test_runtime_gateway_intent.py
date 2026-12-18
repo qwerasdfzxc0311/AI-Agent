@@ -76,7 +76,7 @@ class GatewayTests(unittest.TestCase):
 
 class IntentTests(unittest.TestCase):
     def test_valid_plan(self):
-        raw = '{"goal":"g","acceptance_criteria":["done"],"steps":[{"step_id":"s1","title":"Do","description":"Do it"}]}'
+        raw = '{"goal":"g","acceptance_criteria":["done"],"steps":[{"step_id":"s1","title":"Do","description":"Do it","acceptance":["done"]}]}'
         self.assertEqual(parse_plan_json(raw).goal, "g")
 
     def test_empty_steps_rejected(self):
