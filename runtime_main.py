@@ -17,7 +17,7 @@ def main() -> int:
     workspace.mkdir(parents=True, exist_ok=True)
 
     def approve_plan(plan):
-        risky = any(step.risk in {"NETWORK_OR_GIT", "HIGH_IMPACT"} for step in plan.steps)
+        risky = engine.plan_requires_approval(plan)
         if not risky:
             return True
         print("\nPLAN REVIEW — tashqi tarmoq yoki yuqori ta’sirli qadam bor")
