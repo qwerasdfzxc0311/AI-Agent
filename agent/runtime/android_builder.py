@@ -53,7 +53,7 @@ class AndroidBuildRunner:
             "-e", "HOME=/tmp/home", "-e", "GRADLE_USER_HOME=/tmp/gradle",
             "--mount", f"type=bind,src={project},dst=/workspace",
             "-w", "/workspace", self.image,
-            "bash", "./gradlew", "--no-daemon", "assembleDebug",
+            "gradle", "--no-daemon", "assembleDebug",
         ]
         completed = subprocess.run(args, capture_output=True, text=True,
                                    timeout=timeout, check=False)
