@@ -32,6 +32,7 @@ class AndroidBuilderTests(unittest.TestCase):
             self.assertIn("--network=none", run_args)
             self.assertNotIn("--read-only", run_args)
             self.assertIn("HOME=/tmp/home", run_args)
+            self.assertEqual(run_args[-3:], ["gradle", "--no-daemon", "assembleDebug"])
             self.assertFalse(result["network_enabled"])
             self.assertEqual(result["artifacts"][0]["size_bytes"], 8)
 
