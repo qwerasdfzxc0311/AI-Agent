@@ -58,6 +58,7 @@ class AgentEngine:
                     "plan": plan.to_dict()}
 
         observations = []
+        plan_approved = False
 
         def execute_step(step):
             previous_error = None
@@ -92,6 +93,15 @@ class AgentEngine:
                     raise ValueError("criteria must be a string array")
                 if not set(action["criteria"]) <= set(step.acceptance):
                     raise ValueError("Model selected acceptance criteria not declared for this step")
+                declared = next((item for item in catalog if item["name"] == action["tool"]), None)
+                action_is_risky = bool(declared and (
+                    declared.get("network") or declared.get("requires_approval") or
+                    declared.get("risk") in {"NETWORK_OR_GIT", "HIGH_IMPACT"}
+                ))
+                if action_is_risky and not plan_approved:
+                    if approve_plan is None or not approve_plan(plan):
+                        raise ExecutionPaused("Plan approval required before risky tool: " + action["tool"])
+                    plan_approved = True
                 result = self.gateway.execute(action["tool"], action["arguments"], approve=approve_action)
                 if result.ok:
                     break
@@ -113,11 +123,17 @@ class AgentEngine:
             return [Evidence(criterion, kind, description, result.ok, action["tool"])
                     for criterion in action["criteria"]]
 
+        def authorize_plan(proposed):
+            nonlocal plan_approved
+            if not self.plan_requires_approval(proposed):
+                return True
+            if approve_plan is None or not approve_plan(proposed):
+                return False
+            plan_approved = True
+            return True
+
         result = self.supervisor.run(
-            plan, execute_step, budget=budget,
-            authorize=approve_plan or (
-                (lambda proposed: not self.plan_requires_approval(proposed))
-            ),
+            plan, execute_step, budget=budget, authorize=authorize_plan,
         )
         try:
             self.experience.record_task(
