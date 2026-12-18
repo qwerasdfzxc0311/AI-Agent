@@ -33,7 +33,7 @@ class TaskManager:
                     self.request_approval(
                         SimpleNamespace(name="plan.review"),
                         {"goal": plan.goal, "steps": [step.to_dict() for step in plan.steps]}
-                    ) if any(step.risk in {"NETWORK_OR_GIT", "HIGH_IMPACT"} for step in plan.steps)
+                     ) if self.engine.plan_requires_approval(plan)
                     else True
                 ),
                 approve_action=self.request_approval,
