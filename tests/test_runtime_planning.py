@@ -16,6 +16,11 @@ class PlanningTests(unittest.TestCase):
         self.assertEqual(plan.topological_order(), ["build", "test"])
         self.assertEqual([s.step_id for s in plan.ready_steps(set())], ["build"])
 
+    def test_unassigned_acceptance_criterion_is_rejected(self):
+        plan = TaskPlan("x", ["must be checked"], [PlanStep("a", "A", "a")])
+        with self.assertRaisesRegex(ValueError, "No plan step claims"):
+            plan.validate()
+
     def test_unknown_dependency(self):
         plan = TaskPlan("x", ["done"], [PlanStep("a", "A", "a", ("missing",))])
         with self.assertRaises(ValueError):
