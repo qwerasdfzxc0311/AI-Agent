@@ -34,7 +34,7 @@ class SupervisorTests(unittest.TestCase):
     def test_owner_approval_pause_is_not_recorded_as_failure(self):
         with tempfile.TemporaryDirectory() as tmp:
             supervisor = TaskSupervisor(TaskStore(Path(tmp) / "tasks.sqlite3"))
-            plan = TaskPlan("Wait for owner", ["approved"], [PlanStep("s1", "Publish", "Publish")])
+            plan = TaskPlan("Wait for owner", ["approved"], [PlanStep("s1", "Publish", "Publish", acceptance=("approved",))])
             result = supervisor.run(plan, lambda step: (_ for _ in ()).throw(
                 ExecutionPaused("Owner approval required")))
             self.assertEqual(result.state, "PAUSED")
