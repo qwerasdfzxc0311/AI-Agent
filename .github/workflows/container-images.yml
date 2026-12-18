@@ -42,7 +42,7 @@ jobs:
             --user "$(id -u):$(id -g)" -e HOME=/tmp/home -e GRADLE_USER_HOME=/tmp/gradle \
             --mount "type=bind,src=${{ github.workspace }}/android/blueprints/minimal-app,dst=/workspace" \
             -w /workspace universal-agent-android-builder:ci \
-            bash ./gradlew --no-daemon assembleDebug
+            bash -lc 'mkdir -p "$HOME" "$GRADLE_USER_HOME" && chmod 700 "$HOME" "$GRADLE_USER_HOME" && ./gradlew --no-daemon --stacktrace --info assembleDebug'
       - name: Verify APK artifact
         run: test -s android/blueprints/minimal-app/app/build/outputs/apk/debug/app-debug.apk
       - name: Upload sample debug APK
