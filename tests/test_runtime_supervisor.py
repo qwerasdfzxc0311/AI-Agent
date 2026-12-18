@@ -11,7 +11,7 @@ class SupervisorTests(unittest.TestCase):
         self.store = TaskStore(Path(self.tmp.name) / "tasks.sqlite3")
         self.plan = TaskPlan("Build a tiny project", ["unit tests pass"], [
             PlanStep("build", "Build", "Create source"),
-            PlanStep("test", "Test", "Run tests", ("build",)),
+            PlanStep("test", "Test", "Run tests", ("build",), acceptance=("unit tests pass",)),
         ])
 
     def tearDown(self):
