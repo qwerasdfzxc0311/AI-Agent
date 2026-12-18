@@ -69,3 +69,26 @@ ollama pull llama3.2
 pip install -r requirements.txt
 python main.py
 ```
+
+
+## Run the new runtime
+
+The new runtime is separate from the legacy \`main.py\`.
+
+1. Install Python requirements: \`pip install -r requirements.txt\`.
+2. Copy \`.env.example\` to \`.env\` and configure the local Ollama model.
+3. Start Ollama and download a model supported by your device.
+4. Build the isolated containers from the repository root:
+
+   \`\`\`bash
+   docker build -f Dockerfile.sandbox -t universal-agent-sandbox:py311 .
+   docker build -f Dockerfile.browser -t universal-agent-browser:pw152 .
+   docker build -f Dockerfile.android -t universal-agent-android-builder:latest .
+   \`\`\`
+
+5. Start the command-line agent: \`python runtime_main.py --workspace ./agent_workspace\`.
+6. Or start the local dashboard: \`python dashboard_main.py --workspace ./agent_workspace\`.
+
+The dashboard binds only to loopback. Its access token is printed in the terminal; do not share it. Public web research and Android dependency downloads require network permission. The offline Android build works only when all project dependencies are already cached. The network-enabled Android build requests a separate one-time owner approval.
+
+For Android projects, the builder uses Gradle 8.9 from its container image. The sample project is a build-validation template, not a finished mobile agent application.
