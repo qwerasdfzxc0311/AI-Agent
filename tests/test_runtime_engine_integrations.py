@@ -83,7 +83,30 @@ class FakeObservationModel:
                            "criteria": ["note saved"]})
 
 
+
+class FakeNetworkPlanModel:
+    def complete(self, messages):
+        return json.dumps({
+            "goal": "Research a public webpage",
+            "acceptance_criteria": ["research done"],
+            "steps": [{
+                "step_id": "research", "title": "Research",
+                "description": "Read a public web page",
+                "acceptance": ["research done"],
+                "tool_hints": ["web.read_page"],
+                "risk": "WORKSPACE_READ"
+            }]
+        })
+
+
 class RuntimeIntegrationTests(unittest.TestCase):
+    def test_risky_tool_hint_pauses_when_no_plan_approval_callback_is_supplied(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            engine = AgentEngine(tmp, ToolGateway.owner_profile(tmp), model=FakeNetworkPlanModel())
+            result = engine.run("Research a public webpage")
+            self.assertEqual(result["state"], "PAUSED")
+            self.assertIn("Authorization denied", result["error"])
+
     def test_engine_plans_executes_and_evaluates_through_gateway(self):
         with tempfile.TemporaryDirectory() as tmp:
             gateway = ToolGateway.owner_profile(tmp)
