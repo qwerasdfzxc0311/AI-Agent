@@ -61,6 +61,7 @@ class AgentEngine:
         plan_approved = False
 
         def execute_step(step):
+            nonlocal plan_approved
             previous_error = None
             action = None
             result = None
